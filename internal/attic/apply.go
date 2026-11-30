@@ -16,25 +16,25 @@ const warnBytesThreshold = 100 * 1024 * 1024 * 1024 // 100 GB
 // removed, and any warnings. It is produced from the manifest alone (no side
 // effects) and is what a dry run prints.
 type Plan struct {
-	Archive      string
-	Root         string
-	DataProject  string
-	Year         string
+	Archive       string
+	Root          string
+	DataProject   string
+	Year          string
 	ELNExperiment string
-	ELNName      string
+	ELNName       string
 
-	TarBasename  string
-	RemoteDir    string // <home>/projects/<year>/<dp>
-	RemoteTar    string // RemoteDir/TarBasename
-	UploadFiles  int
-	UploadBytes  int64
+	TarBasename string
+	RemoteDir   string // <home>/projects/<year>/<dp>
+	RemoteTar   string // RemoteDir/TarBasename
+	UploadFiles int
+	UploadBytes int64
 
 	DeletePaths []string // delete-unit paths (removed with --remove)
 	RmPaths     []string // rm-unit paths (pointer + remove with --remove)
 
-	WriteReadme   bool   // whether apply would write the README
-	ReadmeTarget  string // where, if WriteReadme
-	Warnings      []string
+	WriteReadme  bool   // whether apply would write the README
+	ReadmeTarget string // where, if WriteReadme
+	Warnings     []string
 }
 
 // BuildPlan computes the backup plan from a verified manifest. irodsHome is the

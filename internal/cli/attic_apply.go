@@ -2,8 +2,11 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -108,14 +111,19 @@ func newAtticApplyCmd() *cobra.Command {
 				return nil
 			}
 
-			// --remove is a separate, harder-gated step not wired here yet.
-			if remove {
-				return fmt.Errorf("--remove is not yet implemented; run without --remove to back up first")
+			// Real apply, backup half: pack + upload + verify + AVUs + signposts +
+			// ELN report. Returns the verified facts the removal half needs.
+			up, env, err := runAtticUpload(cmd, m, plan)
+			if err != nil {
+				return err
 			}
-
-			// Real apply, backup half: pack + upload + verify + AVUs + signposts.
-			// ELN report is the next step and is not posted yet.
-			return runAtticUpload(cmd, m, plan, skipDiskScan)
+			if !remove {
+				return nil
+			}
+			// Removal half: verify every local file is unchanged and the backup tar
+			// is intact on ManGO, then (per-group, interactive unless --yes) delete
+			// the local copies and re-render the ELN section as removed.
+			return runAtticRemove(cmd, m, up, env, yes)
 		},
 	}
 	cmd.Flags().StringVar(&manifestDir, "manifest-dir", "", "path to an extracted apply manifest directory")
@@ -123,27 +131,44 @@ func newAtticApplyCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&remove, "remove", false, "after a verified backup, remove the local copies (triple-checked, interactive)")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the interactive confirmation (still requires every check to pass)")
 	cmd.Flags().BoolVar(&skipDiskScan, "skip-disk-scan", false, "skip reconciling against the folder on disk (NOT for live runs)")
-	_ = yes
 	return cmd
+}
+
+// applyEnv carries the live backends + resolved config the removal half reuses
+// after the backup half built them, so --remove does not re-open iron/ELN or
+// re-resolve the cascade.
+type applyEnv struct {
+	iron         *iron.Client
+	eln          *eln.Client
+	sampleType   string
+	elnConfirmed bool // the backup pass posted the ELN section + sample OK (gate for --remove)
 }
 
 // runAtticUpload executes the backup half of apply against the real iRODS via
 // iron: pack one tar, upload it to the data_project's ManGO path, verify the
-// checksum, stamp review AVUs + group ACL, and leave the local signposts. It
-// does NOT post to the ELN or remove anything — both are later steps.
-func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan, skipDiskScan bool) error {
+// checksum, stamp review AVUs + group ACL, leave the local signposts, and post
+// the ELN backup report. It returns the verified UploadResult and the live
+// backends so the removal half can verify + re-render without reconnecting. It
+// removes nothing.
+func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan) (*attic.UploadResult, *applyEnv, error) {
 	out := cmd.OutOrStdout()
 
 	ironClient, err := iron.New()
 	if err != nil {
-		return fmt.Errorf("iron unavailable (needed for upload): %w", err)
+		return nil, nil, fmt.Errorf("iron unavailable (needed for upload): %w", err)
 	}
 
 	// Resolve the iRODS group ACL from the folder cascade, falling back to the
 	// baked-in default. An explicit empty value opts out.
 	group := defaults.IRODSGroup
-	if env, err := config.Load(m.Root); err == nil && env.Has("irods_group") {
-		group = env.String("irods_group")
+	sampleType := "Data"
+	if env, err := config.Load(m.Root); err == nil {
+		if env.Has("irods_group") {
+			group = env.String("irods_group")
+		}
+		if env.Has("eln_sample_type") {
+			sampleType = env.String("eln_sample_type")
+		}
 	}
 
 	// ELN client (for the sidecar uploader name and the backup report). The
@@ -151,8 +176,10 @@ func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan, ski
 	// that isn't recorded in the ELN is not the deliverable.
 	elnClient, err := openELN()
 	if err != nil {
-		return fmt.Errorf("ELN unavailable (needed for the backup report): %w — run `mus eln login`", err)
+		return nil, nil, fmt.Errorf("ELN unavailable (needed for the backup report): %w — run `mus eln login`", err)
 	}
+	env := &applyEnv{iron: ironClient, eln: elnClient, sampleType: sampleType}
+
 	uploadedBy := ""
 	if u, err := elnClient.CurrentUser(); err == nil {
 		uploadedBy = u.FullName()
@@ -164,7 +191,7 @@ func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan, ski
 		UploadedBy: uploadedBy,
 	})
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 
 	fmt.Fprintf(out, "✓ uploaded %d members, %s\n", res.MemberCount, humanBytesCLI(res.TarSize))
@@ -177,18 +204,16 @@ func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan, ski
 	}
 
 	// ELN backup report: one readable section + one sample for the tar.
-	sampleType := "Data"
-	if env, err := config.Load(m.Root); err == nil && env.Has("eln_sample_type") {
-		sampleType = env.String("eln_sample_type")
-	}
 	fmt.Fprintf(out, "\nposting ELN backup report to experiment %s …\n", m.ELN.ExperimentID)
 	rep, err := attic.RunELNReport(m, res, elnBackend{c: elnClient}, attic.ELNReportOptions{SampleTypeName: sampleType})
 	if err != nil {
 		// The bytes are safely on ManGO and verified; a failed report must not
-		// read as a failed backup. Report loudly but exit success.
+		// read as a failed backup. Report loudly. If the operator asked for
+		// --remove, we must NOT proceed to delete when the record is incomplete —
+		// so surface the error and let the caller abort removal.
 		fmt.Fprintf(out, "  ⚠ ELN report failed: %v\n", err)
 		fmt.Fprintf(out, "    (backup is safe on ManGO; re-run apply to retry the report — it is idempotent)\n")
-		return nil
+		return res, env, nil
 	}
 	verb := "created"
 	if rep.Updated {
@@ -201,8 +226,149 @@ func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan, ski
 		fmt.Fprintf(out, "  ⚠ sample not registered: %s\n", rep.SampleWarning)
 	}
 
-	fmt.Fprintf(out, "\nbackup complete. Local removal (--remove) is a separate, gated step (not yet run).\n")
+	// The removal gate (design leg (c) tail) requires BOTH the readable section
+	// and the tar sample to exist. Only then may --remove delete the local copy.
+	env.elnConfirmed = rep.SectionJournalID != 0 && rep.SampleID != 0
+
+	return res, env, nil
+}
+
+// runAtticRemove is the gated deletion half of apply. It runs only after a
+// verified backup (runAtticUpload) in the SAME invocation, so the UploadResult's
+// tar sha is fresh and the backend handles are live. It verifies every local
+// file is unchanged and the backup tar is intact on ManGO, confirms per group
+// (interactive unless --yes), removes the local copies, writes apply-log.tsv, and
+// re-renders the ELN section as removed.
+func runAtticRemove(cmd *cobra.Command, m *attic.Manifest, up *attic.UploadResult, env *applyEnv, assumeYes bool) error {
+	out := cmd.OutOrStdout()
+
+	groups, err := attic.BuildRemovalGroups(m, up)
+	if err != nil {
+		return fmt.Errorf("build removal plan: %w", err)
+	}
+	if len(groups) == 0 {
+		fmt.Fprintf(out, "\nnothing to remove.\n")
+		return nil
+	}
+
+	fmt.Fprintf(out, "\n── local removal ──────────────────────────────────────────\n")
+	confirm := func(class attic.RemovalClass, items []attic.RemovalItem, totalBytes int64, remoteNote string) bool {
+		fmt.Fprintf(out, "\ngroup %q: %d file(s), %s\n", class, len(items), humanBytesCLI(totalBytes))
+		fmt.Fprintf(out, "  %s\n", remoteNote)
+		if assumeYes {
+			fmt.Fprintf(out, "  --yes: removing without prompt\n")
+			return true
+		}
+		return promptYesNo(cmd, fmt.Sprintf("  remove %d local file(s) in group %q? [y/N] ", len(items), class))
+	}
+
+	// Leg (c) downloads the tar to a temp dir OUTSIDE the manifest root (the
+	// design forbids extracting inside root). os.MkdirTemp's default system temp
+	// dir is outside root; pass it explicitly so it is unambiguous and cleaned up.
+	workDir, err := os.MkdirTemp("", "mus-attic-streamback-")
+	if err != nil {
+		return fmt.Errorf("temp dir for tar stream-back: %w", err)
+	}
+	defer os.RemoveAll(workDir)
+
+	results, err := attic.VerifyThenRemove(cmd.Context(), groups,
+		removalBackend{c: env.iron}, attic.RemovalOptions{
+			Confirm:      confirm,
+			ELNConfirmed: env.elnConfirmed,
+			WorkDir:      workDir,
+		})
+	if err != nil {
+		return fmt.Errorf("removal: %w", err)
+	}
+
+	anyRemoved := false
+	for _, r := range results {
+		switch {
+		case !r.Verified:
+			fmt.Fprintf(out, "✗ group %q WITHHELD (verification failed) — %d file(s) kept\n", r.Group, len(r.Skipped))
+			for _, p := range r.Problems {
+				fmt.Fprintf(out, "    - %s\n", p)
+			}
+		case !r.Confirmed:
+			fmt.Fprintf(out, "– group %q declined — %d file(s) kept\n", r.Group, len(r.Skipped))
+		default:
+			anyRemoved = anyRemoved || len(r.Removed) > 0
+			fmt.Fprintf(out, "✓ group %q: removed %d file(s)", r.Group, len(r.Removed))
+			if len(r.Skipped) > 0 {
+				fmt.Fprintf(out, " (%d kept)", len(r.Skipped))
+			}
+			fmt.Fprintln(out)
+			for _, p := range r.Problems {
+				fmt.Fprintf(out, "    ! %s\n", p)
+			}
+		}
+	}
+
+	// Prune directories left empty by removal ("dirs removed only when empty").
+	if anyRemoved {
+		var removedRels []string
+		for _, r := range results {
+			removedRels = append(removedRels, r.Removed...)
+		}
+		if pruned := attic.PruneEmptyDirs(m.Root, removedRels); len(pruned) > 0 {
+			fmt.Fprintf(out, "  pruned %d empty director(ies)\n", len(pruned))
+		}
+	}
+
+	logPath, err := attic.WriteApplyLog(m.Root, results, nil)
+	if err != nil {
+		fmt.Fprintf(out, "⚠ could not write apply-log: %v\n", err)
+	} else {
+		fmt.Fprintf(out, "  apply-log: %s\n", logPath)
+	}
+
+	// Re-render the ELN section as removed (idempotent: same title, updates in
+	// place; sample already exists so skip re-registration). Only if something was
+	// actually removed — otherwise the section's "present" line is still correct.
+	if anyRemoved {
+		_, err := attic.RunELNReport(m, up, elnBackend{c: env.eln}, attic.ELNReportOptions{
+			SampleTypeName: env.sampleType,
+			Removed:        true,
+			SkipSample:     true,
+		})
+		if err != nil {
+			fmt.Fprintf(out, "⚠ ELN section not updated to 'removed': %v (re-run apply --remove to retry)\n", err)
+		} else {
+			fmt.Fprintf(out, "✓ ELN section updated: local copy removed\n")
+		}
+	}
+
+	fmt.Fprintf(out, "\nremoval complete.\n")
 	return nil
+}
+
+// promptYesNo reads a y/N answer from stdin. A non-TTY / closed stdin reads as
+// "no" (safe default) — scripted callers must pass --yes to delete.
+func promptYesNo(cmd *cobra.Command, prompt string) bool {
+	fmt.Fprint(cmd.OutOrStdout(), prompt)
+	reader := bufio.NewReader(os.Stdin)
+	line, err := reader.ReadString('\n')
+	if err != nil {
+		return false
+	}
+	answer := strings.ToLower(strings.TrimSpace(line))
+	return answer == "y" || answer == "yes"
+}
+
+// removalBackend adapts *iron.Client to attic.RemovalBackend (read-only:
+// existence + checksum + download). It is the same iron handle the upload used.
+type removalBackend struct{ c *iron.Client }
+
+func (b removalBackend) Exists(ctx context.Context, remote string) (bool, error) {
+	return b.c.Exists(ctx, remote)
+}
+func (b removalBackend) Checksum(ctx context.Context, remote string) (string, error) {
+	return b.c.Checksum(ctx, remote)
+}
+func (b removalBackend) Download(ctx context.Context, remote, local string) error {
+	// VerifyChecksum on: iron also round-trips the object checksum on the pull, an
+	// extra guard atop leg (c)'s own stream hashing.
+	return b.c.Download(ctx, remote, local, iron.DownloadOpts{VerifyChecksum: true})
 }
 
 // humanBytesCLI formats a byte count for CLI output, mirroring the attic

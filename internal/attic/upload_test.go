@@ -118,7 +118,7 @@ func uploadTestManifest(t *testing.T) *Manifest {
 	m := &Manifest{
 		FormatVersion: SupportedFormatVersion, Final: true, Checksums: true,
 		Archive: "arch1908", Root: root,
-		ELN: ELN{DataProject: "Hou2019", ExperimentID: "2020081", ExperimentName: "Attic test"},
+		ELN:       ELN{DataProject: "Hou2019", ExperimentID: "2020081", ExperimentName: "Attic test"},
 		Reviewers: []Reviewer{{Name: "Mark Fiers"}},
 	}
 	addUnit(m, "u1", ActionUpload, "a.txt", root)
@@ -260,11 +260,11 @@ func TestChecksumsMatch(t *testing.T) {
 		local, remote string
 		want          bool
 	}{
-		{hexStr, hexStr, true},                     // Mango's actual form: lowercase hex
-		{hexStr, strings.ToUpper(hexStr), true},    // case-insensitive
-		{hexStr, "  " + hexStr + "\n", true},       // trimmed
-		{hexStr, "deadbeef", false},                // real mismatch
-		{hexStr, "", false},                        // empty
+		{hexStr, hexStr, true},                  // Mango's actual form: lowercase hex
+		{hexStr, strings.ToUpper(hexStr), true}, // case-insensitive
+		{hexStr, "  " + hexStr + "\n", true},    // trimmed
+		{hexStr, "deadbeef", false},             // real mismatch
+		{hexStr, "", false},                     // empty
 	}
 	for _, c := range cases {
 		if got := checksumsMatch(c.local, c.remote); got != c.want {

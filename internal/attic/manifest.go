@@ -55,13 +55,13 @@ type Manifest struct {
 	Folder        string `json:"folder"`
 	Generated     string `json:"generated"`
 
-	Reviewers []Reviewer        `json:"reviewers"`
-	Units     map[string]int    `json:"units"`
-	Warnings  []string          `json:"warnings"`
-	Frontpage Frontpage         `json:"frontpage"`
-	ELN       ELN               `json:"eln"`
-	Checksums bool              `json:"checksums"`
-	RetrievalKeySha256 string   `json:"retrieval_key_sha256"`
+	Reviewers          []Reviewer     `json:"reviewers"`
+	Units              map[string]int `json:"units"`
+	Warnings           []string       `json:"warnings"`
+	Frontpage          Frontpage      `json:"frontpage"`
+	ELN                ELN            `json:"eln"`
+	Checksums          bool           `json:"checksums"`
+	RetrievalKeySha256 string         `json:"retrieval_key_sha256"`
 
 	// FilesSha256 maps each file IN THE BUNDLE (forward-slash relative path) to
 	// its sha256, for bundle-integrity verification. Keys use "/" on every OS.
@@ -86,11 +86,11 @@ type Reviewer struct {
 
 // Frontpage describes the project README the site wants left in the root.
 type Frontpage struct {
-	File          string `json:"file"`
-	Origin        string `json:"origin"`
-	ReadmeTarget  string `json:"readme_target"`
-	AlreadyPresent bool  `json:"already_present"`
-	NeverOverwrite bool  `json:"never_overwrite"`
+	File           string `json:"file"`
+	Origin         string `json:"origin"`
+	ReadmeTarget   string `json:"readme_target"`
+	AlreadyPresent bool   `json:"already_present"`
+	NeverOverwrite bool   `json:"never_overwrite"`
 }
 
 // ELN is the single ELN experiment the whole folder's backup is reported to.
@@ -104,17 +104,17 @@ type ELN struct {
 
 // ActionRow is one row of actions.tsv.
 type ActionRow struct {
-	UnitID           string
-	Action           Action
-	Path             string // relative to Root
-	Kind             string // "file" | "dir"
-	FileCount        int
-	Bytes            int64
-	DataProject      string
-	ELNExperimentID  string
+	UnitID            string
+	Action            Action
+	Path              string // relative to Root
+	Kind              string // "file" | "dir"
+	FileCount         int
+	Bytes             int64
+	DataProject       string
+	ELNExperimentID   string
 	ELNExperimentName string
-	Message          string
-	Reason           string
+	Message           string
+	Reason            string
 }
 
 // FileRow is one row of files.tsv. Sha256 is empty for a symlink (lstat-only).

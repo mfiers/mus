@@ -10,15 +10,15 @@ import (
 
 // fakeELN records calls and lets tests seed existing sections / force failures.
 type fakeELN struct {
-	sections      []eln.ExperimentSection
-	nextJID       int64
-	created       map[int64]string // journal id → body (COMMENT sections created)
-	updated       map[int64]string // journal id → new body
-	sampleType    *eln.SampleType
-	metas         []eln.SampleTypeMeta
-	createdSample *eln.CreateSampleReq
-	linkedTo      int64
-	linkedIDs     []int64
+	sections       []eln.ExperimentSection
+	nextJID        int64
+	created        map[int64]string // journal id → body (COMMENT sections created)
+	updated        map[int64]string // journal id → new body
+	sampleType     *eln.SampleType
+	metas          []eln.SampleTypeMeta
+	createdSample  *eln.CreateSampleReq
+	linkedTo       int64
+	linkedIDs      []int64
 	failSampleType bool
 	failLink       bool
 }
@@ -76,8 +76,8 @@ func reportTestInputs(t *testing.T) (*Manifest, *UploadResult) {
 	t.Helper()
 	m := &Manifest{
 		FormatVersion: SupportedFormatVersion, Final: true, Checksums: true,
-		Archive: "arch1908",
-		ELN:     ELN{DataProject: "Hou2019", ExperimentID: "2020081", ExperimentName: "Attic test"},
+		Archive:   "arch1908",
+		ELN:       ELN{DataProject: "Hou2019", ExperimentID: "2020081", ExperimentName: "Attic test"},
 		Reviewers: []Reviewer{{Name: "Mark Fiers"}},
 		Actions: []ActionRow{
 			{UnitID: "u1", Action: ActionUpload, Path: "a.txt", Kind: "file", FileCount: 1, Bytes: 5},
@@ -193,12 +193,12 @@ func TestRunELNReport_SampleFailureNonFatal(t *testing.T) {
 
 func TestParseExperimentID(t *testing.T) {
 	cases := map[string]bool{ // input → whether it should parse non-zero
-		"2020081":         true,
-		" 2020081 ":       true,
-		"001000000002":    true, // long form; FixExperimentID strips it
-		"":                false,
-		"abc":             false,
-		"20x8":            false,
+		"2020081":      true,
+		" 2020081 ":    true,
+		"001000000002": true, // long form; FixExperimentID strips it
+		"":             false,
+		"abc":          false,
+		"20x8":         false,
 	}
 	for in, wantNonZero := range cases {
 		got := parseExperimentID(in)

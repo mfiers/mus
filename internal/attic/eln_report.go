@@ -38,19 +38,27 @@ type ELNBackend interface {
 // ELNReportResult records what the report step produced, so a later --remove
 // can find the section to fill in the "local copy" line and verify the sample.
 type ELNReportResult struct {
-	ExperimentID    int64
-	SectionJournalID int64  // the readable COMMENT section
-	SectionTitle    string
-	SampleID        int64  // the tar sample (0 if sample registration was skipped)
-	SampleSectionID int64  // the SAMPLESOUT section the sample was linked into
-	Updated         bool   // true if an existing section was updated rather than created
-	SampleWarning   string // non-empty if sample registration failed (non-fatal)
+	ExperimentID     int64
+	SectionJournalID int64 // the readable COMMENT section
+	SectionTitle     string
+	SampleID         int64  // the tar sample (0 if sample registration was skipped)
+	SampleSectionID  int64  // the SAMPLESOUT section the sample was linked into
+	Updated          bool   // true if an existing section was updated rather than created
+	SampleWarning    string // non-empty if sample registration failed (non-fatal)
 }
 
 // ELNReportOptions configures the report.
 type ELNReportOptions struct {
 	// SampleTypeName is the eLabNext sample type for the tar sample (default "Data").
 	SampleTypeName string
+	// Removed renders the section's "local copy" line as removed rather than
+	// still-present. The CLI sets this on the post-removal re-render; the section
+	// is updated in place (same title), so the single comment reflects final state.
+	Removed bool
+	// SkipSample suppresses tar-sample registration. The removal re-render sets
+	// this so it only refreshes the readable section and does not create a second
+	// duplicate sample.
+	SkipSample bool
 	// Now overrides time.Now (tests).
 	Now func() time.Time
 }
@@ -90,7 +98,7 @@ func RunELNReport(m *Manifest, up *UploadResult, backend ELNBackend, opts ELNRep
 	}
 
 	title := atticSectionTitle(m.Archive)
-	body := renderReportHTML(m, up, opts.now(), false /* removed */)
+	body := renderReportHTML(m, up, opts.now(), opts.Removed)
 
 	result := &ELNReportResult{ExperimentID: expID, SectionTitle: title}
 
@@ -121,13 +129,17 @@ func RunELNReport(m *Manifest, up *UploadResult, backend ELNBackend, opts ELNRep
 	}
 
 	// Register one sample for the tar. Non-fatal: the backup is already done and
-	// reported in the section above; a sample failure must not sink apply.
-	sampleID, sampleSection, err := registerTarSample(m, up, expID, backend, opts)
-	if err != nil {
-		result.SampleWarning = err.Error()
-	} else {
-		result.SampleID = sampleID
-		result.SampleSectionID = sampleSection
+	// reported in the section above; a sample failure must not sink apply. Skipped
+	// on the post-removal re-render (the sample already exists from the backup
+	// pass; re-creating it would duplicate the record).
+	if !opts.SkipSample {
+		sampleID, sampleSection, err := registerTarSample(m, up, expID, backend, opts)
+		if err != nil {
+			result.SampleWarning = err.Error()
+		} else {
+			result.SampleID = sampleID
+			result.SampleSectionID = sampleSection
+		}
 	}
 
 	return result, nil
