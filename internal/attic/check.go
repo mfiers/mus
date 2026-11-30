@@ -163,18 +163,22 @@ func (r *CheckReport) reconcileDisk(m *Manifest, byUnit map[string]*ActionRow, o
 			return nil
 		}
 		rel = filepath.Clean(rel)
-		// mus's own signpost + manifest files are not "data" and are allowed to
-		// exist without a unit; skip them.
+		fr, ok := want[rel]
+		if ok {
+			// A manifested file is always reconciled normally, even if its name
+			// also matches a signpost (README.md / mus.cfg are real upload units
+			// in some harvests — backed up into the tar AND kept on disk).
+			seen[rel] = true
+			r.checkOneFile(p, rel, fr, m, opts)
+			return nil
+		}
+		// Not in the manifest: tolerate only mus's own post-apply artifacts
+		// (sidecar, member index, apply-log, .attic/). Anything else is a new,
+		// unreviewed file and must be refused.
 		if isSignpostOrManifestArtifact(rel) {
 			return nil
 		}
-		fr, ok := want[rel]
-		if !ok {
-			r.add("file on disk not in manifest: %s (new/unreviewed file — refuse)", rel)
-			return nil
-		}
-		seen[rel] = true
-		r.checkOneFile(p, rel, fr, m, opts)
+		r.add("file on disk not in manifest: %s (new/unreviewed file — refuse)", rel)
 		return nil
 	})
 	if walkErr != nil {
@@ -231,8 +235,11 @@ func (r *CheckReport) checkOneFile(abs, rel string, fr *FileRow, m *Manifest, op
 }
 
 // isSignpostOrManifestArtifact reports whether a root-relative path is one of the
-// files mus itself leaves behind (or the applied manifest dir), which must not be
-// flagged as "not in manifest".
+// files mus itself leaves behind (or the applied manifest dir). Checked ONLY for
+// files that are NOT in the manifest — it excuses mus's own post-apply artifacts
+// from the "new/unreviewed file" refusal. A file that IS a manifest unit is
+// reconciled normally regardless of its name, so README.md / mus.cfg declared as
+// upload units are checked for presence like any other data file.
 func isSignpostOrManifestArtifact(rel string) bool {
 	base := filepath.Base(rel)
 	switch {

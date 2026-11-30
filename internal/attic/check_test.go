@@ -132,6 +132,37 @@ func TestCheck_DiskReconciliation(t *testing.T) {
 	}
 }
 
+// TestCheck_SignpostNamesAsManifestUnits pins the moam 1908 bug: README.md and
+// mus.cfg are legitimate `upload` units in that harvest. They must be reconciled
+// as ordinary data files — present+unchanged passes — NOT skipped by the
+// signpost tolerance and then wrongly reported "missing on disk".
+func TestCheck_SignpostNamesAsManifestUnits(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "README.md"), "# project front page")
+	writeFile(t, filepath.Join(root, "mus.cfg"), "data_project=Hou2019\n")
+	writeFile(t, filepath.Join(root, "data.bin"), "payload")
+
+	m := manifestForFolder(t, root, "README.md", "mus.cfg", "data.bin")
+
+	rep, err := Check(m, CheckOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hasProblem(rep, "missing on disk") {
+		t.Errorf("manifested signpost-named file wrongly flagged missing:\n%s", rep.Summary())
+	}
+	if !rep.OK() {
+		t.Fatalf("folder with manifested README.md/mus.cfg should pass:\n%s", rep.Summary())
+	}
+
+	// And they're still refused when actually absent.
+	os.Remove(filepath.Join(root, "README.md"))
+	rep, _ = Check(m, CheckOptions{})
+	if !hasProblem(rep, "missing on disk") {
+		t.Errorf("absent manifested README.md must be flagged:\n%s", rep.Summary())
+	}
+}
+
 // --- helpers ---------------------------------------------------------------
 
 func hasProblem(r *CheckReport, substr string) bool {
