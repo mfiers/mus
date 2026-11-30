@@ -330,12 +330,18 @@ publish:
 	esac
 	bash scripts/publish-release.sh "$(VERSION)"
 	@# Best-effort GitLab mirror (gitlab.kuleuven.be). Codeberg is primary;
-	@# this only runs when GITLAB_TOKEN is set and NEVER fails the publish.
-	@if [ -n "$${GITLAB_TOKEN:-}" ]; then \
-	  bash scripts/publish-gitlab.sh "$(VERSION)" \
+	@# the token comes from $$GITLAB_TOKEN or ~/.config/mus/gitlab_token.
+	@# NEVER fails the publish.
+	@gltoken="$${GITLAB_TOKEN:-}"; \
+	if [ -z "$$gltoken" ] && [ -f "$$HOME/.config/mus/gitlab_token" ]; then \
+	  gltoken=$$(sed -E 's/^[A-Za-z_]+=//; s/^["'"'"']//; s/["'"'"']$$//' \
+	    "$$HOME/.config/mus/gitlab_token" | tr -d '[:space:]'); \
+	fi; \
+	if [ -n "$$gltoken" ]; then \
+	  GITLAB_TOKEN="$$gltoken" bash scripts/publish-gitlab.sh "$(VERSION)" \
 	    || echo "⚠ GitLab mirror failed (Codeberg publish succeeded; mirror is advisory)"; \
 	else \
-	  echo "(GitLab mirror skipped: GITLAB_TOKEN not set)"; \
+	  echo "(GitLab mirror skipped: no GITLAB_TOKEN env and no ~/.config/mus/gitlab_token)"; \
 	fi
 
 # Verify the most recent build's signature (smoke test for verifiers).
