@@ -1,0 +1,76 @@
+{
+ "unit_path": "sema2.org",
+ "action": "upload",
+ "file_count": 1,
+ "bytes": 211,
+ "archive": "attic-gbw-d-l0067-data-project-sem-1908-proteomics-2026_11_25",
+ "host": "gbw-d-l0067",
+ "root": "/data/project/sem/1908.proteomics",
+ "reviewers": [
+  {
+   "orcid": "0000-0001-5694-2409",
+   "name": "Mark Fiers"
+  }
+ ],
+ "eln": {
+  "folder": ".",
+  "eln_experiment_id": "001000000002",
+  "eln_experiment_name": "",
+  "data_project": "Hou2019",
+  "eln_disabled": "",
+  "source": "site",
+  "set_by": "Mark Fiers",
+  "set_at": "2026-11-25T15:02:50+00:00"
+ },
+ "mango": [],
+ "annotations": [
+  {
+   "type": "annotation",
+   "origin": "curated",
+   "archive": "attic-gbw-d-l0067-data-project-sem-1908-proteomics-2026_11_25",
+   "path": ".",
+   "key": "project",
+   "value": "γ-secretase substrate identification: semagacestat vs control peptide proteomics (Dundee, A. Howden) for Peng Fei Hou; analysis by Mark Fiers 2019-2020",
+   "orcid": "",
+   "author_name": "claude",
+   "source": "sema2.py (Control/Sema columns, TRANSMEM cleavage site), prep_raw.ipynb (AH-PostHiPPR_0/_90), 191105_rank_scores.ipynb title 'proteomics Semagacestat', LookAtPengFeiData*.ipynb",
+   "created": "2026-11-25T15:37:19+01:00"
+  },
+  {
+   "type": "annotation",
+   "origin": "curated",
+   "archive": "attic-gbw-d-l0067-data-project-sem-1908-proteomics-2026_11_25",
+   "path": ".",
+   "key": "note",
+   "value": "Likely related paper (~70%, not confirmed from files): Hou et al. 2023 Mol Cell, doi:10.1016/j.molcel.2023.10.029 (Hou, Fiers, Howden, De Strooper among authors)",
+   "orcid": "",
+   "author_name": "claude",
+   "source": "PubMed PMID 37977120 author list",
+   "created": "2026-11-25T15:37:19+01:00"
+  },
+  {
+   "type": "annotation",
+   "origin": "curated",
+   "archive": "attic-gbw-d-l0067-data-project-sem-1908-proteomics-2026_11_25",
+   "path": ".",
+   "key": "note (2)",
+   "value": "2026-11-25: the six truncated genome FASTAs ({human,mouse,combine}_{regular,premrna}/fasta/genome.fa, 4.3 GB) were deleted on Mark's OK; folder re-harvested (1.45 GB)",
+   "orcid": "",
+   "author_name": "claude",
+   "source": "Mark in Claude session, 2026-11-25",
+   "created": "2026-11-25T15:43:32+01:00"
+  }
+ ],
+ "comments": [],
+ "decisions": [
+  {
+   "type": "decision",
+   "archive": "attic-gbw-d-l0067-data-project-sem-1908-proteomics-2026_11_25",
+   "orcid": "0000-0001-5694-2409",
+   "path": ".",
+   "decision": "keep",
+   "origin": "ready-default",
+   "created": "2026-11-25T17:26:01+00:00"
+  }
+ ]
+}

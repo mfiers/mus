@@ -1,0 +1,220 @@
+{
+  "manifest_format_version": 2,
+  "draft": true,
+  "final": false,
+  "archive": "attic-gbw-d-l0067-data-project-sem-1908-proteomics-2026_11_25",
+  "archive_files_sha256": {
+    "content.tsv": "fbc453563f1b61d950329cb08171966c95945c3bd19d5b7fed67a40fc3bb2942",
+    "eln.tsv": "2201860afce6f69069c87fb4deb02dde7690f96af1f3b338bb5526bcfe2389e3",
+    "errors.tsv": "d72ab93edbac681cb88d0c11902e88ce3552e35bd3ef4e752411069316526431",
+    "files.tsv.gz": "97310cf0cd229ace46d4b0aaf6d69e87bb0d2ab412c593a76163d2338ce2ad0f",
+    "frontpage.md": "fc7318b603c4e1a8360920542e253eb40f7e84f46eb85f83c8934327b09c3727",
+    "images.tsv": "1dc1e727d1e085ac63aae7aefb332d533029ce6d68938275edc0abd89ed9ae6f",
+    "mus.tsv": "db669a70413f5d15bdf9713c9a54320b271b77b4b705a302f05a1f5c568c3de0"
+  },
+  "host": "gbw-d-l0067",
+  "root": "/data/project/sem/1908.proteomics",
+  "folder": ".",
+  "generated": "2026-11-26T09:49:23+01:00",
+  "decisions_source": "attic-web export (effective.tsv)",
+  "approved_by": "",
+  "consent_reference": "",
+  "reviewers": [
+    {
+      "orcid": "0000-0001-5694-2409",
+      "name": "Mark Fiers",
+      "ready": {
+        "is_ready": 1,
+        "created": "2026-11-25T17:27:16+00:00"
+      }
+    }
+  ],
+  "totals": {
+    "keep": {
+      "files": 10644,
+      "bytes": 1450165799
+    },
+    "backedup": {
+      "files": 0,
+      "bytes": 0
+    },
+    "backedup-unverified": {
+      "files": 0,
+      "bytes": 0
+    },
+    "delete": {
+      "files": 2,
+      "bytes": 24209
+    },
+    "undecided": {
+      "files": 0,
+      "bytes": 0
+    },
+    "conflict": {
+      "files": 0,
+      "bytes": 0
+    },
+    "kept_new": {
+      "files": 10644,
+      "bytes": 1450165799
+    },
+    "on_mango": {
+      "files": 0,
+      "bytes": 0
+    },
+    "freed": {
+      "files": 2,
+      "bytes": 24209
+    },
+    "linked_elsewhere": {
+      "files": 0,
+      "bytes": 0
+    }
+  },
+  "units": {
+    "upload": 55,
+    "rm": 0,
+    "delete": 2,
+    "skip": 0
+  },
+  "warnings": [
+    "ELN conflict on .: site eln_experiment_id=001000000002 (Mark Fiers, 2026-11-25T15:02:50+00:00) but mus.cfg has 2020081"
+  ],
+  "frontpage": {
+    "file": "frontpage.md",
+    "origin": "site",
+    "readme_target": "README.md",
+    "already_present": true,
+    "never_overwrite": true
+  },
+  "retrieval_key_sha256": "9c43a1dd31ae14d9571e7c32d8336d408da0aa0790c38a0bc4f680b0eede4e2f",
+  "checksums": true,
+  "eln": {
+    "eln_experiment_id": "001000000002",
+    "eln_experiment_name": "",
+    "data_project": "Hou2019",
+    "source": "site",
+    "folder": "."
+  },
+  "files_sha256": {
+    "actions.tsv": "19c09dc0dc3603a747b775608c7061652e4d4f24ed1d177d45213c2ca06c807c",
+    "eln.tsv": "52f3884f04749c8172e8c74428003ab3e9395999e14c2dd4dc93caab4c65e086",
+    "files.tsv": "12c82a7d88e03f265848aa175e9635d0ad3902fdc21b5b0f187d03e62dd93c6d",
+    "frontpage.md": "d635f613039daa941927633dfd5bc793a85662bafe126c1c357fbb8dac8ef876",
+    "notes/u00001.json": "4dfcf8fdaf475350a8b77d94a58239f6648652f02623705d1fbce96c2828f47f",
+    "notes/u00001.md": "6142f36fdfe6729fec2290c8604ec2a34083b8052931ed9fe87a85e235bb1a08",
+    "notes/u00002.json": "65fd7a5fb2f43589b749c6a8c045a17341c854782e7c91f237cb642cc64ec79e",
+    "notes/u00002.md": "e106dd4b42ac648457b49b828adf7c287526ba1085ba57fd853238976148c735",
+    "notes/u00003.json": "4dd57e9f78ef42d96cf965f909753dda5264edcd591f32026fda340162699ab3",
+    "notes/u00003.md": "53325026b10d9fd5f674d278698b71533b558a62f5119daa0ac96f1e1cbaa06a",
+    "notes/u00004.json": "155688af3bce9dd292b5126b5a2f3c5152b11ebd8dc57a3766a307deeb1caffe",
+    "notes/u00004.md": "cebcd15d210a768af2df7d0f419d0f33b5088a9985fa559c27a02222981c33d8",
+    "notes/u00005.json": "0153e3c8bff2cdbba61aad0e5ac234d0c6a8f51280ad3c35b5cbefa5beb549aa",
+    "notes/u00005.md": "2a726c23be8cf3f0b9e2cbf2618ef208c26b5be16cefeeb9470675783b4fabf7",
+    "notes/u00006.json": "3214626dafc89ee571445c246bdef754088f7eb338b630b0c06add7e4996709b",
+    "notes/u00006.md": "8d9a5da68118de9af43c20ecf7da4a9edb2d0230261802dc752efcc15d71a15c",
+    "notes/u00007.json": "4788c7fceddd4d900565344ce92801321525a29f1d97095f35fe9fe6f9ea722d",
+    "notes/u00007.md": "72ece01c291f1ab584685351f64d7a8164a9a36897cbfa1fa354bf625093d0e5",
+    "notes/u00008.json": "d24ae01196672da794054c046eecf8c4e749ed597b3b74d7f91b491c7d958467",
+    "notes/u00008.md": "fe2a99fd56ca4be19c7aaf2310e61257f0b3b8e1023bf67141643a70351b9d50",
+    "notes/u00009.json": "9833cc5b12592cc24e8ac0c4b362fdb528b6ab7bb7e9e11c5e79a4c6107bae44",
+    "notes/u00009.md": "3bed97a36d4ca0f786754dba02c6d5bee4e3af5921d9b9b0cca510896b0e8624",
+    "notes/u00010.json": "99026b142af39f51d3d5d4be4acfc3a00ff6a40fa9a77e071fda06ae998c29ce",
+    "notes/u00010.md": "0181f2d286dc4bdc16161608a207c5cf1d63a29ad067d57a33c7a433db4d53b9",
+    "notes/u00011.json": "937105384ecd42dc57e78246486bf3f7f0ce696ce381a7f96da6c5521ddc4493",
+    "notes/u00011.md": "64c23bd5c06cdaf4b2cfdd7cf63f0fc0696ddde0feb39d2767d4f8e1a3ba9022",
+    "notes/u00012.json": "dd9f7664aaa11ceb11c5e347927da80733432f024b34df3903d6aaa5b60107d0",
+    "notes/u00012.md": "f2fa9a89ad6bea82184df8c05995c7edc1969785e579a89a9f91ca026fc637ec",
+    "notes/u00013.json": "e199ccde40c63bbecc8d2e152f12151e49661d1c4aa3d20d9524102d51cca6d8",
+    "notes/u00013.md": "bfd04d8f6d85e94211bb840d6aca621ef2a53fe1f0a14cc754e2d3ca8e4e49ad",
+    "notes/u00014.json": "14ecf3f0cd7511852ee4b67fad3690974e324a65c63f057e3744c2c405738d8c",
+    "notes/u00014.md": "fffd17d6e1e6af2fb5c54151731dd7448769342eb5b1979d33064b8d826db8a4",
+    "notes/u00015.json": "28398c9a7ac23e2fa5fcde9cfbdb2d09ec3a77ef1765111fbeeb6edd67bba6a0",
+    "notes/u00015.md": "01dec60ab2cb141a35413df07aa40851c790ffee3038ebdf392e65d824077999",
+    "notes/u00016.json": "1835165c5c5a64b2f835d0fcecd0f112fb14eb5022e88b6fc8461e791fdfd9a8",
+    "notes/u00016.md": "c858ec62bcf5a7085b194bbf4dfd69ed60a10db29ad80f8af151d531085e5a72",
+    "notes/u00017.json": "5207ea2e7ea1190088b600f3bafbbb1f87c75781abf6420f31ea3ab94d2e1bc4",
+    "notes/u00017.md": "683685f6c695da3cb842734725738923ef7844c454f98e086c974eb0b2cce9b7",
+    "notes/u00018.json": "65ac06969065770ec91d14ff974cfed181c19930fd974f32e1fa20e117d6440e",
+    "notes/u00018.md": "e1b3f444c0ccb6f8276df2221df614609215fe46766bede3be51d78fe9b4254d",
+    "notes/u00019.json": "14feded3ea1cdd45c0bb4630c298a727027df5f31422a080e528ba5202e1ad56",
+    "notes/u00019.md": "8c71e9d7e473b5ac38b789f1e0f78adfe433fae37f9f030566a566b136c70b2c",
+    "notes/u00020.json": "77508fea8a1566da0fd0ea5b95fc375f22cda0898689eff328f07a111cb0f94e",
+    "notes/u00020.md": "2c1c3c208e667273416589e3bc2e8e0cb7108ef161372a0dff9ffe7e5140e1af",
+    "notes/u00021.json": "34dc380b4a0647ed34637a7b3eadf103fb46cf50b6852bdea7348b84b5d71a0b",
+    "notes/u00021.md": "6056f14368de53bfae094834f318de25443cc222de2d2a11f7b9ac4fd48fcbb9",
+    "notes/u00022.json": "db82da8e3e42af78aa0e91b09f4411f19af2f5b4cd6cab5e93965115757341c4",
+    "notes/u00022.md": "c72251247125f438da67331c52983578ee60522e134ad378c68e92a9e26e5f99",
+    "notes/u00023.json": "3a558d82e6270b2102002cf8f9617a7b5f7d1de2b1dd0b69d1df84c98426294a",
+    "notes/u00023.md": "f67294c56e9e3f222a1d2f46bd50f87b7619207cac74a6b9e67b0a9c9207976f",
+    "notes/u00024.json": "114f13e4471fc0f9f2c52d63e503773f011cf309f84b6a2537ebdc8220d92098",
+    "notes/u00024.md": "5ecf520cc43d6cfcdf60622b4df7f3a79491bfa9b855b4d7ee362af1835fa6e9",
+    "notes/u00025.json": "dd223d421b27e6ae7d744a1539e38ec3668d6147792a701c501c7b06a2344e4b",
+    "notes/u00025.md": "ebf52199637fd03dc85b7a18a119c35b1af56b9a6a21740d2c0703a71c486a57",
+    "notes/u00026.json": "f8e7c2048ea5dd9aa408402596e90c4bc3c9481590368ef9fc9a13425834fb37",
+    "notes/u00026.md": "9419740e0ef2a34db75aa7c0b00858d184459be7b1627be02a32b7d83da6515f",
+    "notes/u00027.json": "1961ab41eb37e911675ea7317a1cc18ffe3c5418448a3fae13be69474b2f46dd",
+    "notes/u00027.md": "96cd3cd9978743b8c1684884d7f8a451127145c9351a5792c6cdf4665885b880",
+    "notes/u00028.json": "8430f1a2df94360f121a8b4dd5e3c3fdaab0cf0ae33f766b8ad936f11614aa6e",
+    "notes/u00028.md": "6c482de69f59f6568bac3573e46d707edb30eb1adea6755abfd99ea0281e8dc4",
+    "notes/u00029.json": "fc007a4cc86783040f399727daa775938f6cee819a1a857f9f8c3898df79b627",
+    "notes/u00029.md": "796e9bbc57612405b0e2a0efab232b3171f8a9804c78c507b3ac881691483c30",
+    "notes/u00030.json": "655bd78e905a29c9a85cdb84cb3827e826e4f9ce867c4a5449abe03e7a290c26",
+    "notes/u00030.md": "232bf19f73f22a2580ca261cd06a2314e5af915e3e412735b16c3f543c5a9d1d",
+    "notes/u00031.json": "15f9279b9a60d902532b768b1da3ad09d52cacc1621ce7cb0d0bc38f6a934aba",
+    "notes/u00031.md": "b7f9a5f468707e1f5fcbe0ffe042c12b76c9047ae68b5c42082d74be146e580f",
+    "notes/u00032.json": "ace5f58e46b46264eb3eeff8da49fd7b5bedfe139143f568ac18b73bc7d5e9da",
+    "notes/u00032.md": "1bbb8bdfb1016cc680bbc3a8fb2d27c19750d10befe5dea9ffe49df7b49824ed",
+    "notes/u00033.json": "e2c802ecfebe0472f12fd2f0c450de69dd23db22563a5f522b090768e1320447",
+    "notes/u00033.md": "5b01ad7a25863147d8017c286974db22be85a1be8b9603d9c432c3367222fc03",
+    "notes/u00034.json": "96c4df6e1e5e8c1edf511b8efb0fa085b9252c2c4834c6dd2bb76dbb0df6804c",
+    "notes/u00034.md": "eaf3d8f3f3fe70426c82c4a4f56babf1e96e3a313b8a0ee45b48ab2bc0b3adbe",
+    "notes/u00035.json": "d45c7edadf2667bb10abaea57c4adf9a4f59f4cf58659ed9a47a3e1e29ebd964",
+    "notes/u00035.md": "55c9bc63049a7d6221c94180731760237e517ac7acaa07d8fc825226b6e4a901",
+    "notes/u00036.json": "b09d420a05ea848fb1e2605883845d7187511b4a5de53c5e37ff2a259946d378",
+    "notes/u00036.md": "43c34a5d9e4fc25863428b6f480ac133c217548e143864f2178fe7f129e8f085",
+    "notes/u00037.json": "12e7697a7cc9b80cfea81016831517cfd6ece38a76579371c863a3203e7ccaec",
+    "notes/u00037.md": "59b1d81c04f03b2a09140f3c61f6f378d9ad1f2f9bceb00811155a2273fd3ada",
+    "notes/u00038.json": "0feaa8513dcac766d3a95de1aa7b1955d2a4f8d3b5650a06543a981cdf2c96a1",
+    "notes/u00038.md": "6380f12d8dc30d386c83249ef69fd94c43931d428a4e078ecf93198eb43e434c",
+    "notes/u00039.json": "def21d171e4f36ec0eb139802fb2a350fa856c1b281d8e8899ba8858a2565590",
+    "notes/u00039.md": "4df579f8f0d129d8020f8f30007f16bd2e06000406eaae25e77bc228852262ff",
+    "notes/u00040.json": "bf1f9891dbce7e65e9830ea949391a50e81ff1b43fa700ca4c9842ab74cceb5f",
+    "notes/u00040.md": "4e8a2cc64298b0280a727d0570bfafdd524ac9ac4f07af4d5e61e0f9e30a0aca",
+    "notes/u00041.json": "5ae79e265e91b75be696f6aeb90602e0f129fe1347b0d7829612eb6de7ba4cc2",
+    "notes/u00041.md": "95f0935c8785de0d3321b5991f0e6ffffd1ac14ff317e872b9574d317dc04da8",
+    "notes/u00042.json": "f1ca2b935a7e7636e35c44362dab673792c3439269fc01386849fa1ea1827cc9",
+    "notes/u00042.md": "838b480c9b74098221a82f24def3592f4245f3df5b6209a2cb26e746262a7d6d",
+    "notes/u00043.json": "e2952e3d999d7c261cfaf72e268972f9a5c20888edd037840de37711a370058e",
+    "notes/u00043.md": "e87c8cda3db38c71a24a1f2373bc0a5fa3f577bb369d60ab8c53f735ba56fb3c",
+    "notes/u00044.json": "208c7c078a30fefca2fa440ce2bb8a6f86dfff194785c739279aa5179bd0b8bf",
+    "notes/u00044.md": "fea9150562ce684bcd70a7f686a956921fe31928b46b84c783bb30daf96608a7",
+    "notes/u00045.json": "1f49c0cccad23528b24985a627f15f88ffdd75985db4f268832109cf48a75b41",
+    "notes/u00045.md": "c448616fe286e739a99205f95f36f9ca3ff9ffd10409ac089847f22b2b7b11a0",
+    "notes/u00046.json": "7e195a7fc5f833fb7040938030913e5f303cfedd7746709f439ca336366f5e14",
+    "notes/u00046.md": "12599897fe366d9beef9eeb82950d2eeba9e070eacf2ea5312416b8dc5254545",
+    "notes/u00047.json": "1d4073790f9dbff5ac24bc806d7937fe74cb296dd40e41ca85075eac0875d93b",
+    "notes/u00047.md": "12428d778d63181a3942c1f4ec8719341f2075790707509fc04c8de154cb3a3e",
+    "notes/u00048.json": "68500126888864f854baf1148bc0d6b6d0e44fa21f0282af73f04ac063f37a63",
+    "notes/u00048.md": "aee6ee0bf097ce395e21e6157dee8f18e66fbfa3df42bcd0d359295def36623c",
+    "notes/u00049.json": "d6ec44f041e60e8b957fa9398b593de4cf7b8955fe2ef92a4ad29327faf42df6",
+    "notes/u00049.md": "c8757e40ca2c6479247cf41bdc0cc755685a448ac29b75aa2df0e82b8f121dce",
+    "notes/u00050.json": "20054281097bd461ebd376024284797492d8c037f9941c348d2e3b22df5a5dc6",
+    "notes/u00050.md": "bb8981ad8933cb2626894c03e2be02edf60dd153f9773e4112aa37a08c57f325",
+    "notes/u00051.json": "a08b8633417576e3d5c3482811dd2541eb00be09d82d817d699c3712143c5025",
+    "notes/u00051.md": "7828c57a8f56ad00f15361b0f382e084bb51d81da55163465bd39448e5d9ecd8",
+    "notes/u00052.json": "a135853b04373f12b6058f629b2207224b3ce1445e04985648fd73e3f3daeb4a",
+    "notes/u00052.md": "1ebba50cac19764a4422587fd9f90448b6e5d97d47290a8d96f59096cfbee7d4",
+    "notes/u00053.json": "2f0476b6e55b38af63f760a581c3499d2adfad2a6c110b392d6663ebfb57f313",
+    "notes/u00053.md": "52d579f298a8a7c0b781aace901e221682b01c1303a3f48e45d954a6b0709c98",
+    "notes/u00054.json": "8032885cbddca983655b0733de67ab0ebdb9a1317122467744d43df7d296f348",
+    "notes/u00054.md": "0f507b9d32845e438aee1cb9292c262ad0b17f857698b5a0cf5bdaf8a02bc84e",
+    "notes/u00055.json": "710d4b9f0f3200fa3fd86a01e499e1ee6c20db2825b412e5f43fc5b04603162e",
+    "notes/u00055.md": "427c256417257537e34ee200dab12186940cf4880129778519c92a948d020b6f",
+    "notes/u00056.json": "42e8bba44edcd134d839477746cb1c479bc18c369a779ee7f07d36d09b26bda6",
+    "notes/u00056.md": "1c581e9d38270ec0bca1ed48c711211a833f27e07a08c3ad61b54bd519f6b410",
+    "notes/u00057.json": "42bf5499e699b7aafb701f2c15361edd747355e6ba9a914250a25771cc30c83b",
+    "notes/u00057.md": "32f7722fb80830111cb4fed81d564487c6def2849eddb4b3fb9569de5f5e12c4"
+  },
+  "contract": "doc/apply_contract.md"
+}

@@ -84,6 +84,7 @@ func NewRootCmd() *cobra.Command {
 		newInstallSkillsCmd(),
 		newServeCmd(),
 		newQDBCmd(),
+		newAtticCmd(),
 	)
 	// cobra creates the `completion` subcommand lazily during Execute();
 	// force it to exist now so we can attach `install` under it.
