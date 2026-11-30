@@ -18,12 +18,11 @@ type resolveFixture struct {
 	folderRoot string
 	key        string
 	server     *httptest.Server
-	etag       string // current server etag (settable between calls)
-	getCount   int
-	headCount  int
-	// failHead / failGet force errors for the fallback tests.
-	failHead bool
-	failGet  bool
+	etag      string // current server etag (settable between calls)
+	getCount  int    // full downloads (200)
+	condCount int    // conditional GETs answered 304
+	// failGet forces an error on a full download, for the fallback tests.
+	failGet bool
 }
 
 func newResolveFixture(t *testing.T, etag string) *resolveFixture {
@@ -49,29 +48,30 @@ func newResolveFixture(t *testing.T, etag string) *resolveFixture {
 	fx := &resolveFixture{keysDir: keysDir, folderRoot: folderRoot, key: key, etag: etag}
 	zipBody := makeManifestZipWrapped(t, keySha, "apply-attic-1908-root-2026_11_30T202406")
 	fx.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodHead:
-			fx.headCount++
-			if fx.failHead {
-				http.Error(w, "nope", http.StatusInternalServerError)
-				return
-			}
-			if fx.etag != "" {
-				w.Header().Set("ETag", fx.etag)
-			}
-			w.WriteHeader(http.StatusOK)
-		case http.MethodGet:
-			fx.getCount++
-			if fx.failGet {
-				http.Error(w, "nope", http.StatusInternalServerError)
-				return
-			}
-			if fx.etag != "" {
-				w.Header().Set("ETag", fx.etag)
-			}
-			w.Header().Set("Content-Type", "application/zip")
-			w.Write(zipBody)
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
 		}
+		// A conditional GET (If-None-Match) that matches the current etag → 304.
+		if inm := r.Header.Get("If-None-Match"); inm != "" && fx.etag != "" && inm == fx.etag {
+			fx.condCount++
+			if fx.etag != "" {
+				w.Header().Set("ETag", fx.etag)
+			}
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		// Otherwise a full download.
+		fx.getCount++
+		if fx.failGet {
+			http.Error(w, "nope", http.StatusInternalServerError)
+			return
+		}
+		if fx.etag != "" {
+			w.Header().Set("ETag", fx.etag)
+		}
+		w.Header().Set("Content-Type", "application/zip")
+		w.Write(zipBody)
 	}))
 	t.Cleanup(fx.server.Close)
 	return fx
@@ -96,7 +96,7 @@ func TestResolve_ManifestDirUsedVerbatim_NoNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	fx.getCount = 0
-	fx.headCount = 0
+	fx.condCount = 0
 
 	opts := fx.resolveOpts()
 	opts.ManifestDir = res.Dir
@@ -108,8 +108,8 @@ func TestResolve_ManifestDirUsedVerbatim_NoNetwork(t *testing.T) {
 	if m.Archive != "1908" {
 		t.Errorf("archive = %q", m.Archive)
 	}
-	if fx.getCount != 0 || fx.headCount != 0 {
-		t.Errorf("--manifest-dir hit the network: get=%d head=%d", fx.getCount, fx.headCount)
+	if fx.getCount != 0 || fx.condCount != 0 {
+		t.Errorf("--manifest-dir hit the network: get=%d cond=%d", fx.getCount, fx.condCount)
 	}
 }
 
@@ -142,15 +142,15 @@ func TestResolve_EtagMatchUsesCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	gets := fx.getCount
-	// Second call: server etag still v1 → HEAD matches → no new GET.
+	// Second call: server etag still v1 → conditional GET → 304 → no new download.
 	if _, err := ResolveManifest(context.Background(), fx.resolveOpts()); err != nil {
 		t.Fatal(err)
 	}
 	if fx.getCount != gets {
-		t.Errorf("etag match should not re-fetch: gets went %d → %d", gets, fx.getCount)
+		t.Errorf("etag match should not re-download: gets went %d → %d", gets, fx.getCount)
 	}
-	if fx.headCount < 1 {
-		t.Errorf("expected a HEAD probe, got %d", fx.headCount)
+	if fx.condCount < 1 {
+		t.Errorf("expected a conditional GET answered 304, got %d", fx.condCount)
 	}
 }
 

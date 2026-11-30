@@ -69,12 +69,14 @@ func (o ResolveOptions) now() time.Time {
 // ResolveManifest returns a loaded manifest for a check/apply run.
 //
 //   - If opts.ManifestDir is set, it loads that directory directly (no network).
-//   - Otherwise it uses <FolderAbs>/.attic as the cache: if a cached manifest is
-//     present and provably current, it uses it; if it is missing, stale, or its
-//     freshness cannot be confirmed, it fetches (warning that this may take a
-//     while) into the cache and uses the fresh copy.
-//   - If a fetch fails but a cache exists, it falls back to the cache with a loud
-//     warning that it may be stale. A fetch failure with no cache is fatal.
+//   - Otherwise it uses <FolderAbs>/.attic as the cache. When a cache with a
+//     recorded ETag exists (and --refresh is not set), it does ONE conditional
+//     GET (If-None-Match): the server answers 304 if the cache is current (use
+//     it, no download) or 200 with the fresh manifest otherwise. Without a cached
+//     ETag, or with --refresh, it does an unconditional fetch (warning it may
+//     take a while).
+//   - If the fetch fails but a cache exists, it falls back to the cache with a
+//     loud "MAY BE STALE" warning. A fetch failure with no cache is fatal.
 func ResolveManifest(ctx context.Context, opts ResolveOptions) (*Manifest, error) {
 	if opts.ManifestDir != "" {
 		return Load(opts.ManifestDir)
@@ -86,29 +88,26 @@ func ResolveManifest(ctx context.Context, opts ResolveOptions) (*Manifest, error
 	cacheDir := filepath.Join(opts.FolderAbs, CacheDirName)
 	marker, haveCache := readCacheMarker(cacheDir)
 
-	decision, reason := decideFetch(haveCache, marker, opts)
-	if !decision {
-		dir, err := cachedManifestDir(cacheDir, marker)
-		if err == nil {
-			opts.warnf("using cached attic manifest in %s (%s)", dir, reason)
-			return Load(dir)
-		}
-		// Marker present but the extraction is gone/corrupt: fall through to fetch.
-		opts.warnf("cached manifest unusable (%v) — re-fetching", err)
+	// Build the fetch: conditional when we have a cached ETag and are not forcing
+	// a refresh, unconditional otherwise.
+	fetchOpts := opts.Fetch
+	conditional := haveCache && marker.ETag != "" && !opts.Refresh
+	if conditional {
+		fetchOpts.IfNoneMatch = marker.ETag
+		opts.warnf("checking attic manifest for %s (cached; will download only if changed)…", opts.FolderAbs)
+	} else {
+		opts.warnf("fetching attic manifest for %s — this may take a while…", opts.FolderAbs)
 	}
 
-	opts.warnf("fetching attic manifest for %s — this may take a while…", opts.FolderAbs)
-	// Fetch into a sibling staging dir, NOT the cache itself: an existing good
-	// cache must survive a failed fetch so we can fall back to it. Only on success
-	// do we replace the cache's extractions with the new bundle.
+	// Fetch into a sibling staging dir, NOT the cache: an existing good cache must
+	// survive a failed fetch. Only on a 200 do we swap the fresh bundle in.
 	staging, err := os.MkdirTemp(filepath.Dir(cacheDir), CacheDirName+".staging-")
 	if err != nil {
 		return nil, fmt.Errorf("create staging dir for attic fetch: %w", err)
 	}
 	defer os.RemoveAll(staging)
-
-	fetchOpts := opts.Fetch
 	fetchOpts.DestDir = staging
+
 	res, fetchErr := Fetch(ctx, opts.FolderAbs, fetchOpts)
 	if fetchErr != nil {
 		if haveCache {
@@ -120,8 +119,23 @@ func ResolveManifest(ctx context.Context, opts ResolveOptions) (*Manifest, error
 		return nil, fmt.Errorf("fetch attic manifest: %w", fetchErr)
 	}
 
-	// Fetch succeeded: now it is safe to clear the old cache and move the new
-	// bundle in. res.Dir points inside staging; compute its path inside the cache.
+	// 304: the cache is current. Use it (nothing was downloaded).
+	if res.NotModified {
+		dir, derr := cachedManifestDir(cacheDir, marker)
+		if derr == nil {
+			opts.warnf("attic manifest unchanged — using cache in %s", dir)
+			return Load(dir)
+		}
+		// 304 but the cache vanished under us: re-fetch unconditionally.
+		opts.warnf("server said unchanged but the cache is unusable (%v) — re-fetching", derr)
+		fetchOpts.IfNoneMatch = ""
+		res, fetchErr = Fetch(ctx, opts.FolderAbs, fetchOpts)
+		if fetchErr != nil {
+			return nil, fmt.Errorf("re-fetch after lost cache: %w", fetchErr)
+		}
+	}
+
+	// 200: a fresh bundle is in staging. Clear the old cache and move it in.
 	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create cache dir %s: %w", cacheDir, err)
 	}
@@ -129,14 +143,14 @@ func ResolveManifest(ctx context.Context, opts ResolveOptions) (*Manifest, error
 	relInStaging, _ := filepath.Rel(staging, res.Dir)
 	cachedDir := filepath.Join(cacheDir, relInStaging)
 	if err := os.Rename(res.Dir, cachedDir); err != nil {
-		// Rename can fail across filesystems; fall back to loading from staging
-		// this run (the cache just won't be populated).
+		// Rename can fail across filesystems; load from staging this run (the
+		// cache just won't be populated).
 		opts.warnf("could not move fetched bundle into cache (%v) — using it from staging this run", err)
 		cachedDir = res.Dir
 	}
 
 	// Record what we fetched — including the extracted manifest dir relative to
-	// the cache — so the next run loads the right subdir and can judge freshness.
+	// the cache and the ETag — so the next run can do a conditional GET.
 	relDir, relErr := filepath.Rel(cacheDir, cachedDir)
 	if relErr != nil {
 		relDir = cachedDir
@@ -183,49 +197,6 @@ func clearCacheExtractions(cacheDir string, opts ResolveOptions) {
 			opts.warnf("could not clear stale cache entry %s: %v", e.Name(), err)
 		}
 	}
-}
-
-// decideFetch decides whether to re-fetch. Returns (fetch?, human reason).
-//
-// Policy:
-//   - --refresh → always fetch.
-//   - no cache → fetch.
-//   - cache present, server reports an ETag that matches the cached one → use
-//     cache (cheap freshness probe succeeded).
-//   - cache present but freshness cannot be confirmed (server gives no ETag, or
-//     the probe fails) → fetch, because a silently-stale manifest would be used
-//     against a possibly re-reviewed project. Correctness over a saved download.
-func decideFetch(haveCache bool, marker cacheMarker, opts ResolveOptions) (bool, string) {
-	if opts.Refresh {
-		return true, "refresh requested"
-	}
-	if !haveCache {
-		return true, "no cached manifest"
-	}
-
-	serverETag, ok := probeETag(opts, marker)
-	switch {
-	case ok && serverETag != "" && serverETag == marker.ETag:
-		return false, "unchanged on server (etag match)"
-	case ok && serverETag != "" && serverETag != marker.ETag:
-		return true, "changed on server (etag differs)"
-	default:
-		// No usable freshness signal — do not trust the cache blindly.
-		return true, "server freshness could not be confirmed"
-	}
-}
-
-// probeETag performs the cheap freshness check: a HEAD to the manifest endpoint,
-// returning the server's ETag. (ok=false means the probe itself failed, e.g. the
-// server is unreachable or does not support HEAD — the caller then re-fetches,
-// and the fetch's own error handling decides fall-back.)
-func probeETag(opts ResolveOptions, marker cacheMarker) (etag string, ok bool) {
-	// Reuse the fetch path's key + endpoint resolution via a HEAD request.
-	et, err := HeadManifestETag(opts.FolderAbs, opts.Fetch)
-	if err != nil {
-		return "", false
-	}
-	return et, true
 }
 
 func readCacheMarker(cacheDir string) (cacheMarker, bool) {

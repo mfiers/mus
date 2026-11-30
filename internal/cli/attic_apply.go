@@ -4,7 +4,10 @@ package cli
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +20,20 @@ import (
 	"codeberg.org/mfiers/mus/internal/eln"
 	"codeberg.org/mfiers/mus/internal/iron"
 )
+
+// fileSha256Hex returns the lowercase hex sha256 of a file's contents.
+func fileSha256Hex(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
 
 // ironBackend adapts *iron.Client to attic.IRODSBackend — the narrow slice of
 // iron the apply engine needs. It pins the upload options apply always wants
@@ -129,13 +146,21 @@ func newAtticApplyCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+
+			// Resolve the folder once for the site apply-log POSTs (best-effort).
+			folderAbs, _ := realPathAbs(folder)
+
+			// Backup-phase apply-log: tell the site what was uploaded. Best-effort;
+			// the local record and ManGO are the truth, so a failure only warns.
+			postApplyLog(cmd, folderAbs, m, attic.PhaseBackup, attic.BuildBackupApplyLog(m, up))
+
 			if !remove {
 				return nil
 			}
 			// Removal half: verify every local file is unchanged and the backup tar
 			// is intact on ManGO, then (per-group, interactive unless --yes) delete
 			// the local copies and re-render the ELN section as removed.
-			return runAtticRemove(cmd, m, up, env, yes)
+			return runAtticRemove(cmd, m, up, env, yes, folderAbs)
 		},
 	}
 	cmd.Flags().StringVar(&manifestDir, "manifest-dir", "", "use this extracted manifest dir verbatim (skip the cache + auto-fetch)")
@@ -252,7 +277,7 @@ func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan) (*a
 // file is unchanged and the backup tar is intact on ManGO, confirms per group
 // (interactive unless --yes), removes the local copies, writes apply-log.tsv, and
 // re-renders the ELN section as removed.
-func runAtticRemove(cmd *cobra.Command, m *attic.Manifest, up *attic.UploadResult, env *applyEnv, assumeYes bool) error {
+func runAtticRemove(cmd *cobra.Command, m *attic.Manifest, up *attic.UploadResult, env *applyEnv, assumeYes bool, folderAbs string) error {
 	out := cmd.OutOrStdout()
 
 	groups, err := attic.BuildRemovalGroups(m, up)
@@ -335,6 +360,9 @@ func runAtticRemove(cmd *cobra.Command, m *attic.Manifest, up *attic.UploadResul
 		fmt.Fprintf(out, "  apply-log: %s\n", logPath)
 	}
 
+	// Remove-phase apply-log POST to the site (best-effort; local log is truth).
+	postApplyLog(cmd, folderAbs, m, attic.PhaseRemove, attic.BuildRemoveApplyLog(m, results))
+
 	// Re-render the ELN section as removed (idempotent: same title, updates in
 	// place; sample already exists so skip re-registration). Only if something was
 	// actually removed — otherwise the section's "present" line is still correct.
@@ -353,6 +381,40 @@ func runAtticRemove(cmd *cobra.Command, m *attic.Manifest, up *attic.UploadResul
 
 	fmt.Fprintf(out, "\nremoval complete.\n")
 	return nil
+}
+
+// postApplyLog sends an apply-log body to the attic site for one phase. It is a
+// best-effort audit step: any failure warns and is swallowed, because the local
+// apply-log.tsv and ManGO are the source of truth. A missing key or an empty
+// folderAbs (realPathAbs failed) simply skips the POST with a note.
+func postApplyLog(cmd *cobra.Command, folderAbs string, m *attic.Manifest, phase attic.ApplyLogPhase, body string) {
+	errw := cmd.ErrOrStderr()
+	if folderAbs == "" {
+		fmt.Fprintf(errw, "mus attic: skipping %s apply-log POST (folder path unresolved)\n", phase)
+		return
+	}
+	manifestSha := ""
+	if m.Dir != "" {
+		if sum, err := fileSha256Hex(filepath.Join(m.Dir, "manifest.json")); err == nil {
+			manifestSha = sum
+		}
+	}
+	resp, err := attic.PostApplyLog(cmd.Context(), folderAbs, phase, body, attic.ApplyLogPostOptions{
+		ManifestSha256: manifestSha,
+		Warnf: func(format string, args ...any) {
+			fmt.Fprintf(errw, "mus attic: "+format+"\n", args...)
+		},
+	})
+	if err != nil {
+		fmt.Fprintf(errw, "mus attic: %s apply-log POST failed (%v) — site status not updated; local apply-log is the record\n", phase, err)
+		return
+	}
+	dup := ""
+	if resp.Duplicate {
+		dup = " (already recorded)"
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "  site apply-log: %s phase recorded — %d done, %d skipped, %d failed%s\n",
+		resp.Phase, resp.Done, resp.Skipped, resp.Failed, dup)
 }
 
 // promptYesNo reads a y/N answer from stdin. A non-TTY / closed stdin reads as
