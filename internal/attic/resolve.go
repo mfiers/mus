@@ -94,7 +94,7 @@ func ResolveManifest(ctx context.Context, opts ResolveOptions) (*Manifest, error
 	conditional := haveCache && marker.ETag != "" && !opts.Refresh
 	if conditional {
 		fetchOpts.IfNoneMatch = marker.ETag
-		opts.warnf("checking attic manifest for %s (cached; will download only if changed)…", opts.FolderAbs)
+		opts.warnf("checking attic manifest for %s …", opts.FolderAbs)
 	} else {
 		opts.warnf("fetching attic manifest for %s — this may take a while…", opts.FolderAbs)
 	}

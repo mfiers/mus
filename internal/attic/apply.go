@@ -109,30 +109,60 @@ func (p *Plan) ReadmeDestination() string {
 // Summary renders the dry-run plan.
 func (p *Plan) Summary(remove bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "attic apply plan for %s\n", p.Archive)
-	fmt.Fprintf(&b, "  root:         %s\n", p.Root)
-	fmt.Fprintf(&b, "  data_project: %s (year %s)\n", p.DataProject, p.Year)
-	fmt.Fprintf(&b, "  ELN:          experiment %s %q\n", p.ELNExperiment, p.ELNName)
-	fmt.Fprintf(&b, "  backup tar:   %s\n", p.TarBasename)
-	fmt.Fprintf(&b, "                → %s\n", p.RemoteTar)
-	fmt.Fprintf(&b, "                %d files, %s\n", p.UploadFiles, humanBytes(p.UploadBytes))
+
+	fmt.Fprintf(&b, "Attic apply plan — %s\n\n", p.Archive)
+
+	// Facts as an aligned key/value table.
+	kv := func(k, v string) { fmt.Fprintf(&b, "  %-13s %s\n", k, v) }
+	kv("root", p.Root)
+	kv("data_project", fmt.Sprintf("%s  (year %s)", p.DataProject, p.Year))
+	kv("ELN", fmt.Sprintf("experiment %s  %q", p.ELNExperiment, p.ELNName))
 	if p.WriteReadme {
-		fmt.Fprintf(&b, "  README:       write %s\n", p.ReadmeTarget)
+		kv("README", "write "+p.ReadmeTarget)
 	} else {
-		fmt.Fprintf(&b, "  README:       leave as-is (already present / not requested)\n")
+		kv("README", "leave as-is (already present / not requested)")
 	}
-	fmt.Fprintf(&b, "  %s: %d unit(s) — junk, thrown away with no remote copy\n", ActionDelete.Label(), len(p.DeletePaths))
+
+	// Backup tar: name on its own line, destination wrapped and indented under it.
+	fmt.Fprintf(&b, "\n  backup tar    %s\n", p.TarBasename)
+	fmt.Fprintf(&b, "    → %s\n", p.RemoteTar)
+
+	// File breakdown as a boxed, right-aligned table.
+	type row struct {
+		label string
+		files int
+		bytes int64
+	}
+	rows := []row{{ActionUpload.Label(), p.UploadFiles, p.UploadBytes}}
 	if len(p.RmPaths) > 0 {
-		fmt.Fprintf(&b, "  %s: %d unit(s) — local copy dropped (verified remote copy exists)\n", ActionRm.Label(), len(p.RmPaths))
+		rows = append(rows, row{ActionRm.Label(), len(p.RmPaths), 0})
 	}
+	rows = append(rows, row{ActionDelete.Label(), len(p.DeletePaths), 0})
+	labelWidth := 0
+	for _, r := range rows {
+		if len(r.label) > labelWidth {
+			labelWidth = len(r.label)
+		}
+	}
+	fmt.Fprintf(&b, "\n")
+	for _, r := range rows {
+		size := humanBytes(r.bytes)
+		if r.bytes == 0 {
+			size = "—"
+		}
+		fmt.Fprintf(&b, "  %-*s  %7d files  %10s\n", labelWidth, r.label, r.files, size)
+	}
+
 	for _, w := range p.Warnings {
 		fmt.Fprintf(&b, "  ⚠ %s\n", w)
 	}
+
+	fmt.Fprintf(&b, "\n")
 	if remove {
-		fmt.Fprintf(&b, "  --remove:     after a verified backup, would remove %d local file(s)\n",
+		fmt.Fprintf(&b, "  --remove: after a verified backup, would remove %d local file(s)\n",
 			p.UploadFiles+len(p.DeletePaths)+len(p.RmPaths))
 	} else {
-		fmt.Fprintf(&b, "  (dry run — pass --remove to also delete local copies after verification)\n")
+		fmt.Fprintf(&b, "  dry run — pass --remove to also delete local copies after verification\n")
 	}
 	return b.String()
 }

@@ -26,16 +26,18 @@ const (
 // applyLogMaxBytes is the server's hard cap on the POST body (20 MB).
 const applyLogMaxBytes = 20 * 1024 * 1024
 
-// ApplyLogResponse is the site's 200 JSON for a posted apply-log.
+// ApplyLogResponse is the site's 200 JSON for a posted apply-log. ID is a
+// json.Number: the server sends it bare (e.g. {"id":1}) but a quoted id would
+// also decode. Received is the server's RFC3339 timestamp string.
 type ApplyLogResponse struct {
-	ID        string `json:"id"`
-	Duplicate bool   `json:"duplicate"`
-	Phase     string `json:"phase"`
-	Received  int    `json:"received"`
-	Units     int    `json:"units"`
-	Done      int    `json:"done"`
-	Failed    int    `json:"failed"`
-	Skipped   int    `json:"skipped"`
+	ID        json.Number `json:"id"`
+	Duplicate bool        `json:"duplicate"`
+	Phase     string      `json:"phase"`
+	Received  string      `json:"received"`
+	Units     int         `json:"units"`
+	Done      int         `json:"done"`
+	Failed    int         `json:"failed"`
+	Skipped   int         `json:"skipped"`
 }
 
 // ApplyLogPostOptions configures PostApplyLog.

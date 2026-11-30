@@ -233,10 +233,10 @@ func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan) (*a
 	}
 
 	fmt.Fprintf(out, "✓ uploaded %d members, %s\n", res.MemberCount, humanBytesCLI(res.TarSize))
-	fmt.Fprintf(out, "  remote:   %s\n", res.RemoteTar)
-	fmt.Fprintf(out, "  sha256:   %s (verified against remote)\n", res.TarSha256)
-	fmt.Fprintf(out, "  sidecar:  %s\n", res.SidecarPath)
-	fmt.Fprintf(out, "  members:  %s\n", res.MemberIndex)
+	fmt.Fprintf(out, "  %-9s %s\n", "remote", res.RemoteTar)
+	fmt.Fprintf(out, "  %-9s %s  (verified against remote)\n", "sha256", res.TarSha256)
+	fmt.Fprintf(out, "  %-9s %s\n", "sidecar", res.SidecarPath)
+	fmt.Fprintf(out, "  %-9s %s\n", "members", res.MemberIndex)
 	if res.GroupACLError != "" {
 		fmt.Fprintf(out, "  ⚠ group ACL (%s) not stamped: %s\n", group, res.GroupACLError)
 	}
@@ -259,7 +259,7 @@ func runAtticUpload(cmd *cobra.Command, m *attic.Manifest, plan *attic.Plan) (*a
 	}
 	fmt.Fprintf(out, "✓ ELN section %s (journal %d)\n", verb, rep.SectionJournalID)
 	if rep.SampleID != 0 {
-		fmt.Fprintf(out, "  sample:   %d linked to section %d\n", rep.SampleID, rep.SampleSectionID)
+		fmt.Fprintf(out, "  %-9s %d linked to section %d\n", "sample", rep.SampleID, rep.SampleSectionID)
 	} else if rep.SampleWarning != "" {
 		fmt.Fprintf(out, "  ⚠ sample not registered: %s\n", rep.SampleWarning)
 	}
