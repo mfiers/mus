@@ -159,7 +159,10 @@ bump:
 #   4. Bump VERSION to next $(LEVEL)-dev and commit.
 #   5. Push main + the new tag.
 #   6. `make publish` — upload assets to Codeberg via the API
-#      (CODEBERG_TOKEN/CODEBERG_GENERIC_TOKEN must be set).
+#      (CODEBERG_TOKEN/CODEBERG_GENERIC_TOKEN must be set). If GITLAB_TOKEN is
+#      also set, best-effort mirror the same signed assets to the KU Leuven
+#      GitLab (gitlab.kuleuven.be/bdslab/mus) — Codeberg stays primary for
+#      `mus upgrade`; the GitLab copy is a fast manual-download mirror.
 #
 # Aborts before any irreversible step if the working tree is dirty, the tag
 # already exists, or the pubkey/token is missing.
@@ -326,6 +329,14 @@ publish:
 	  ""|*-dev) echo "make publish VERSION=x.y.z  (got '$(VERSION)')"; exit 1 ;; \
 	esac
 	bash scripts/publish-release.sh "$(VERSION)"
+	@# Best-effort GitLab mirror (gitlab.kuleuven.be). Codeberg is primary;
+	@# this only runs when GITLAB_TOKEN is set and NEVER fails the publish.
+	@if [ -n "$${GITLAB_TOKEN:-}" ]; then \
+	  bash scripts/publish-gitlab.sh "$(VERSION)" \
+	    || echo "⚠ GitLab mirror failed (Codeberg publish succeeded; mirror is advisory)"; \
+	else \
+	  echo "(GitLab mirror skipped: GITLAB_TOKEN not set)"; \
+	fi
 
 # Verify the most recent build's signature (smoke test for verifiers).
 release-verify:
