@@ -29,6 +29,14 @@ const (
 	upgradeRepoOwner = "mfiers"
 	upgradeRepoName  = "mus"
 	upgradeAPI       = "https://codeberg.org/api/v1"
+
+	// GitLab mirror (gitlab.kuleuven.be/bdslab/mus) — fast on the KUL network.
+	// It is the PRIMARY download source; Codeberg is the fallback. The project
+	// is public, so both the release API and the generic-package download work
+	// without a token. Signature verification is identical whichever serves the
+	// bytes, so the fallback is safe.
+	upgradeGitLabAPI     = "https://gitlab.kuleuven.be/api/v4"
+	upgradeGitLabProject = "bdslab%2Fmus" // URL-encoded path
 )
 
 type upgradeRelease struct {
@@ -40,6 +48,30 @@ type upgradeRelease struct {
 type upgradeReleaseAsset struct {
 	Name string `json:"name"`
 	URL  string `json:"browser_download_url"`
+}
+
+// gitlabRelease is the subset of GitLab's GET /releases/:tag (and /releases)
+// response mus reads. Asset links carry the generic-package download URLs that
+// publish-gitlab.sh attached.
+type gitlabRelease struct {
+	TagName string `json:"tag_name"`
+	Name    string `json:"name"`
+	Assets  struct {
+		Links []struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"links"`
+	} `json:"assets"`
+}
+
+// toUpgradeRelease normalises a GitLab release into the common shape so the rest
+// of runUpgrade is source-agnostic.
+func (g *gitlabRelease) toUpgradeRelease() *upgradeRelease {
+	rel := &upgradeRelease{TagName: g.TagName, Name: g.Name}
+	for _, l := range g.Assets.Links {
+		rel.Assets = append(rel.Assets, upgradeReleaseAsset{Name: l.Name, URL: l.URL})
+	}
+	return rel
 }
 
 func newUpgradeCmd() *cobra.Command {
@@ -73,13 +105,13 @@ func runUpgrade(tag string, force, checkOnly, verbose bool) error {
 		fmt.Fprintf(os.Stderr, "Platform asset: %s\n", assetName)
 	}
 
-	rel, err := upgradeFetchRelease(tag)
+	rel, source, err := upgradeFetchRelease(tag, verbose)
 	if err != nil {
 		return fmt.Errorf("fetching release: %w", err)
 	}
 
 	fmt.Printf("Current: %s\n", Version)
-	fmt.Printf("Target:  %s\n", rel.TagName)
+	fmt.Printf("Target:  %s (via %s)\n", rel.TagName, source)
 
 	if !force && versionEqual(Version, rel.TagName) {
 		if checkOnly {
@@ -138,6 +170,9 @@ func runUpgrade(tag string, force, checkOnly, verbose bool) error {
 	tmp.Close()
 	defer os.Remove(tmpPath)
 
+	// Note: fallback happens at release-metadata resolution (GitLab→Codeberg).
+	// If the chosen source serves metadata but the asset download then fails,
+	// mus errors out and the user re-runs — the retry re-resolves the source.
 	fmt.Printf("Downloading %s\n", downloadURL)
 	if err := upgradeDownload(downloadURL, tmpPath, verbose); err != nil {
 		return fmt.Errorf("downloading: %w", err)
@@ -184,7 +219,24 @@ func upgradeAssetName() (string, error) {
 	}
 }
 
-func upgradeFetchRelease(tag string) (*upgradeRelease, error) {
+// upgradeFetchRelease resolves the release metadata, preferring the GitLab
+// mirror (fast on the KUL network) and falling back to Codeberg. The returned
+// source string ("gitlab"/"codeberg") lets the caller report where the download
+// will come from. verbose surfaces the fallback reason.
+func upgradeFetchRelease(tag string, verbose bool) (*upgradeRelease, string, error) {
+	if rel, err := upgradeFetchReleaseGitLab(tag); err == nil {
+		return rel, "gitlab", nil
+	} else if verbose {
+		fmt.Fprintf(os.Stderr, "GitLab release lookup failed (%v) — falling back to Codeberg\n", err)
+	}
+	rel, err := upgradeFetchReleaseCodeberg(tag)
+	if err != nil {
+		return nil, "", err
+	}
+	return rel, "codeberg", nil
+}
+
+func upgradeFetchReleaseCodeberg(tag string) (*upgradeRelease, error) {
 	var url string
 	if tag == "" {
 		url = fmt.Sprintf("%s/repos/%s/%s/releases/latest",
@@ -211,6 +263,59 @@ func upgradeFetchRelease(tag string) (*upgradeRelease, error) {
 		return nil, fmt.Errorf("release response missing tag_name")
 	}
 	return &rel, nil
+}
+
+// upgradeFetchReleaseGitLab fetches a release from the GitLab mirror. For the
+// latest release it reads /releases (GitLab returns them newest-first) and takes
+// the first; for a specific tag it reads /releases/:tag. A release with no asset
+// links is treated as a miss (so a release that exists on GitLab but wasn't
+// mirrored with assets falls through to Codeberg).
+func upgradeFetchReleaseGitLab(tag string) (*upgradeRelease, error) {
+	client := &http.Client{Timeout: 30 * time.Second}
+	if tag == "" {
+		url := fmt.Sprintf("%s/projects/%s/releases?per_page=1", upgradeGitLabAPI, upgradeGitLabProject)
+		resp, err := client.Get(url)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+		}
+		var rels []gitlabRelease
+		if err := json.NewDecoder(resp.Body).Decode(&rels); err != nil {
+			return nil, fmt.Errorf("decoding response: %w", err)
+		}
+		if len(rels) == 0 {
+			return nil, fmt.Errorf("no releases on GitLab mirror")
+		}
+		rel := rels[0].toUpgradeRelease()
+		if len(rel.Assets) == 0 {
+			return nil, fmt.Errorf("latest GitLab release %s has no asset links", rel.TagName)
+		}
+		return rel, nil
+	}
+	url := fmt.Sprintf("%s/projects/%s/releases/%s", upgradeGitLabAPI, upgradeGitLabProject, tag)
+	resp, err := client.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	var g gitlabRelease
+	if err := json.NewDecoder(resp.Body).Decode(&g); err != nil {
+		return nil, fmt.Errorf("decoding response: %w", err)
+	}
+	rel := g.toUpgradeRelease()
+	if rel.TagName == "" {
+		return nil, fmt.Errorf("GitLab release response missing tag_name")
+	}
+	if len(rel.Assets) == 0 {
+		return nil, fmt.Errorf("GitLab release %s has no asset links", rel.TagName)
+	}
+	return rel, nil
 }
 
 // Download tuning. The old code used a single 120s Client.Timeout, which
