@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -387,15 +388,66 @@ func humanBytesCLI(n int64) string {
 }
 
 func newAtticFetchCmd() *cobra.Command {
+	var destDir string
+	var archive string
 	cmd := &cobra.Command{
 		Use:   "fetch [DIR]",
 		Short: "download the keyed apply manifest for a folder from the attic site",
 		Long: "mus attic fetch reads the per-harvest key from ~/.config/attic/keys/,\n" +
 			"downloads the apply manifest for the folder from attic.fie.rs, verifies\n" +
-			"the key, and extracts it locally for check/apply.",
+			"the retrieval key against the bundle, and extracts it locally. Print the\n" +
+			"extracted directory; pass it to `mus attic check/apply --manifest-dir`.",
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return fmt.Errorf("mus attic fetch is not yet implemented (build in progress; use --manifest-dir meanwhile)")
+			dir := "."
+			if len(args) == 1 {
+				dir = args[0]
+			}
+			abs, err := os.Stat(dir)
+			if err != nil {
+				return fmt.Errorf("stat %s: %w", dir, err)
+			}
+			if !abs.IsDir() {
+				return fmt.Errorf("%s is not a directory", dir)
+			}
+			// Resolve symlinks so the key-root match is against the real path.
+			folderAbs, err := realPathAbs(dir)
+			if err != nil {
+				return err
+			}
+
+			res, err := attic.Fetch(cmd.Context(), folderAbs, attic.FetchOptions{
+				DestDir: destDir,
+				Archive: archive,
+			})
+			if err != nil {
+				return err
+			}
+
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "fetched manifest for archive %s (folder %s)\n", res.Archive, res.Folder)
+			fmt.Fprintf(out, "  key file: %s\n", res.KeyFile)
+			fmt.Fprintf(out, "  %d bytes extracted to:\n", res.Bytes)
+			fmt.Fprintf(out, "  %s\n", res.Dir)
+			fmt.Fprintf(out, "\nnext: mus attic check --manifest-dir %s\n", res.Dir)
+			return nil
 		},
 	}
+	cmd.Flags().StringVar(&destDir, "dest", "", "extract into this directory (default: a fresh temp dir)")
+	cmd.Flags().StringVar(&archive, "archive", "", "archive id to fetch (required only if the key covers several)")
 	return cmd
+}
+
+// realPathAbs returns the absolute, symlink-resolved path of dir.
+func realPathAbs(dir string) (string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("absolute path of %s: %w", dir, err)
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		// A plain directory with no symlink component: the absolute path is correct.
+		return abs, nil
+	}
+	return resolved, nil
 }

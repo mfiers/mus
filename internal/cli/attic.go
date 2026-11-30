@@ -36,12 +36,13 @@ func newAtticCmd() *cobra.Command {
 	return cmd
 }
 
-// manifestDirFlag resolves the manifest directory for check/apply. For now it is
-// an explicit --manifest-dir; once fetch is wired, a bare DIR argument will
-// fetch into a temp dir first. Centralised so both commands behave identically.
+// loadManifestForCLI resolves the manifest directory for check/apply. It is an
+// explicit --manifest-dir; run `mus attic fetch` first to download+extract a
+// bundle, then pass the printed directory here. Centralised so both commands
+// behave identically.
 func loadManifestForCLI(manifestDir string) (*attic.Manifest, error) {
 	if manifestDir == "" {
-		return nil, fmt.Errorf("--manifest-dir is required (live fetch not yet wired; see `mus attic fetch`)")
+		return nil, fmt.Errorf("--manifest-dir is required — run `mus attic fetch` first, then pass the directory it prints")
 	}
 	return attic.Load(manifestDir)
 }
