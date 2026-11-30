@@ -77,16 +77,27 @@ func newAtticApplyCmd() *cobra.Command {
 	var yes bool
 	var skipDiskScan bool
 	var dryRun bool
+	var refresh bool
 	cmd := &cobra.Command{
-		Use:   "apply",
+		Use:   "apply [DIR]",
 		Short: "back the folder up to ManGO + ELN (dry-run by default; --remove to delete local after)",
 		Long: "mus attic apply runs check first, then (dry-run by default) shows the\n" +
 			"backup plan: one tar.gz for the folder, the ELN report, the signpost\n" +
 			"files. Without --remove it uploads + reports but deletes nothing. With\n" +
 			"--remove it additionally triple-checks every file and, after your OK,\n" +
-			"removes the local copies.",
+			"removes the local copies.\n\n" +
+			"With no --manifest-dir it uses the manifest cached in DIR/.attic,\n" +
+			"fetching it from attic.fie.rs first if it is missing or out of date\n" +
+			"(DIR defaults to the current directory).",
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			m, err := loadManifestForCLI(manifestDir)
+			folder := "."
+			if len(args) == 1 {
+				folder = args[0]
+			}
+			m, err := loadManifestForCLI(cmd, atticManifestSource{
+				manifestDir: manifestDir, folder: folder, refresh: refresh,
+			})
 			if err != nil {
 				return err
 			}
@@ -127,11 +138,12 @@ func newAtticApplyCmd() *cobra.Command {
 			return runAtticRemove(cmd, m, up, env, yes)
 		},
 	}
-	cmd.Flags().StringVar(&manifestDir, "manifest-dir", "", "path to an extracted apply manifest directory")
+	cmd.Flags().StringVar(&manifestDir, "manifest-dir", "", "use this extracted manifest dir verbatim (skip the cache + auto-fetch)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", true, "show the plan without uploading, reporting or removing (default)")
 	cmd.Flags().BoolVar(&remove, "remove", false, "after a verified backup, remove the local copies (triple-checked, interactive)")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the interactive confirmation (still requires every check to pass)")
 	cmd.Flags().BoolVar(&skipDiskScan, "skip-disk-scan", false, "skip reconciling against the folder on disk (NOT for live runs)")
+	cmd.Flags().BoolVar(&refresh, "refresh", false, "force re-fetch of the manifest even if a current cache exists")
 	return cmd
 }
 

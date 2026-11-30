@@ -52,6 +52,9 @@ type FetchResult struct {
 	KeyFile string
 	// Bytes is the size of the downloaded zip body.
 	Bytes int64
+	// ETag is the server's ETag for this manifest, if it sent one. Empty when the
+	// server exposes no freshness signal. Used to decide re-fetch on later runs.
+	ETag string
 }
 
 // FetchOptions configures fetch. All fields are optional; the zero value fetches
@@ -124,7 +127,7 @@ func Fetch(ctx context.Context, folderAbs string, opts FetchOptions) (*FetchResu
 		return nil, err
 	}
 
-	zipBody, nBytes, err := getManifestZip(ctx, opts, keyFile.Key, archive, folderParam)
+	zipBody, nBytes, etag, err := getManifestZip(ctx, opts, keyFile.Key, archive, folderParam)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +159,54 @@ func Fetch(ctx context.Context, folderAbs string, opts FetchOptions) (*FetchResu
 		Folder:  folderParam,
 		KeyFile: keyFile.Path,
 		Bytes:   nBytes,
+		ETag:    etag,
 	}, nil
+}
+
+// HeadManifestETag performs a cheap HEAD against the manifest endpoint for
+// folderAbs and returns the server's ETag (empty if the server sends none). It
+// resolves the key and endpoint exactly as Fetch does. An error means the probe
+// could not be completed (unreachable, no key, HEAD unsupported); the caller
+// then re-fetches rather than trusting a cache it cannot verify.
+func HeadManifestETag(folderAbs string, opts FetchOptions) (string, error) {
+	keysDir := opts.KeysDir
+	if keysDir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("resolve home dir for attic keys: %w", err)
+		}
+		keysDir = filepath.Join(home, ".config", "attic", "keys")
+	}
+	keyFile, err := findKeyFile(keysDir, folderAbs)
+	if err != nil {
+		return "", err
+	}
+	archive, err := pickArchive(keyFile, opts.Archive)
+	if err != nil {
+		return "", err
+	}
+	folderParam, err := folderRelToRoot(keyFile.Root, folderAbs)
+	if err != nil {
+		return "", err
+	}
+
+	reqURL := fmt.Sprintf("%s/api/v1/manifest?archive=%s&folder=%s",
+		opts.baseURL(), urlQueryEscape(archive), urlQueryEscape(folderParam))
+	req, err := http.NewRequest(http.MethodHead, reqURL, nil)
+	if err != nil {
+		return "", fmt.Errorf("build HEAD request: %w", err)
+	}
+	req.Header.Set("X-Attic-Key", keyFile.Key)
+
+	resp, err := opts.httpClient().Do(req)
+	if err != nil {
+		return "", fmt.Errorf("HEAD %s: %w", reqURL, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("HEAD %s returned HTTP %d", reqURL, resp.StatusCode)
+	}
+	return resp.Header.Get("ETag"), nil
 }
 
 // findKeyFile returns the key file under keysDir whose Root is at or above
@@ -244,20 +294,20 @@ func folderRelToRoot(root, folderAbs string) (string, error) {
 // getManifestZip performs the authenticated GET and returns the zip body. It maps
 // the documented status codes to actionable errors and includes the request URL
 // (without the secret) so a provisional param mismatch is debuggable live.
-func getManifestZip(ctx context.Context, opts FetchOptions, key, archive, folder string) ([]byte, int64, error) {
+func getManifestZip(ctx context.Context, opts FetchOptions, key, archive, folder string) ([]byte, int64, string, error) {
 	reqURL := fmt.Sprintf("%s/api/v1/manifest?archive=%s&folder=%s",
 		opts.baseURL(), urlQueryEscape(archive), urlQueryEscape(folder))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
-		return nil, 0, fmt.Errorf("build manifest request: %w", err)
+		return nil, 0, "", fmt.Errorf("build manifest request: %w", err)
 	}
 	req.Header.Set("X-Attic-Key", key)
 	req.Header.Set("Accept", "application/zip")
 
 	resp, err := opts.httpClient().Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("GET %s: %w", reqURL, err)
+		return nil, 0, "", fmt.Errorf("GET %s: %w", reqURL, err)
 	}
 	defer resp.Body.Close()
 
@@ -266,17 +316,17 @@ func getManifestZip(ctx context.Context, opts FetchOptions, key, archive, folder
 	switch resp.StatusCode {
 	case http.StatusOK:
 		if readErr != nil {
-			return nil, 0, fmt.Errorf("read manifest body from %s: %w", reqURL, readErr)
+			return nil, 0, "", fmt.Errorf("read manifest body from %s: %w", reqURL, readErr)
 		}
-		return body, int64(len(body)), nil
+		return body, int64(len(body)), resp.Header.Get("ETag"), nil
 	case http.StatusUnauthorized:
-		return nil, 0, fmt.Errorf("attic rejected the key (401) for %s — wrong or expired retrieval key", reqURL)
+		return nil, 0, "", fmt.Errorf("attic rejected the key (401) for %s — wrong or expired retrieval key", reqURL)
 	case http.StatusConflict:
-		return nil, 0, conflictError(reqURL, body)
+		return nil, 0, "", conflictError(reqURL, body)
 	case http.StatusTooManyRequests:
-		return nil, 0, fmt.Errorf("attic rate limited (429) for %s — retry later", reqURL)
+		return nil, 0, "", fmt.Errorf("attic rate limited (429) for %s — retry later", reqURL)
 	default:
-		return nil, 0, fmt.Errorf("attic returned HTTP %d for %s: %s",
+		return nil, 0, "", fmt.Errorf("attic returned HTTP %d for %s: %s",
 			resp.StatusCode, reqURL, snippet(body))
 	}
 }
