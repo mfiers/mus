@@ -52,6 +52,13 @@ const (
 	ClassDelete RemovalClass = "delete"
 )
 
+// Label returns the human-facing phrase for a removal class, matching
+// Action.Label (the two types share the attic wire strings). Used in all
+// user-visible removal output so the words are consistent with the plan/check.
+func (c RemovalClass) Label() string {
+	return Action(c).Label()
+}
+
 // RemovalItem is one local file considered for removal, with the facts needed to
 // gate it.
 type RemovalItem struct {

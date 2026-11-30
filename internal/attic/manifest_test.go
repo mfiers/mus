@@ -121,3 +121,21 @@ func TestLoad_RejectsUnsupportedVersion(t *testing.T) {
 		t.Error("Load of missing dir: want error, got nil")
 	}
 }
+
+func TestActionLabels(t *testing.T) {
+	cases := map[Action]string{
+		ActionUpload: "back up",
+		ActionRm:     "already on ManGO",
+		ActionDelete: "drop (no backup)",
+		ActionSkip:   "undecided",
+	}
+	for act, want := range cases {
+		if got := act.Label(); got != want {
+			t.Errorf("Action(%q).Label() = %q, want %q", act, got, want)
+		}
+	}
+	// RemovalClass shares the labels.
+	if ClassRm.Label() != "already on ManGO" {
+		t.Errorf("ClassRm.Label() = %q", ClassRm.Label())
+	}
+}

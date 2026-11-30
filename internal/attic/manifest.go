@@ -42,6 +42,29 @@ const (
 	ActionSkip Action = "skip"
 )
 
+// Label returns the human-facing phrase for an action, used in all user-visible
+// summaries. The raw action strings ("upload"/"rm"/"delete") are the attic site's
+// wire format and must not change; these labels are chosen to be unambiguous
+// about what happens to the LOCAL copy, since every non-skip action ends with the
+// local copy gone:
+//   - upload → "back up"            (archived to ManGO + ELN first, then removed)
+//   - rm     → "already on ManGO"   (a verified remote copy exists; local dropped)
+//   - delete → "drop (no backup)"   (junk; thrown away with no safety net)
+func (a Action) Label() string {
+	switch a {
+	case ActionUpload:
+		return "back up"
+	case ActionRm:
+		return "already on ManGO"
+	case ActionDelete:
+		return "drop (no backup)"
+	case ActionSkip:
+		return "undecided"
+	default:
+		return string(a)
+	}
+}
+
 // Manifest is the parsed manifest.json control file plus the sibling TSV tables
 // (actions, files) and the bundle's own directory. Only the load-bearing fields
 // are modelled; unknown JSON fields are ignored.

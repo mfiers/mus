@@ -267,7 +267,7 @@ func renderReportHTML(m *Manifest, up *UploadResult, when time.Time, removed boo
 	b.WriteString("<h4>Contents</h4><ul>")
 	for _, a := range sortedActions(m) {
 		line := fmt.Sprintf("%s — %s (%s, %d file(s), %s)",
-			a.Action, a.Path, a.Kind, a.FileCount, humanBytes(a.Bytes))
+			a.Action.Label(), a.Path, a.Kind, a.FileCount, humanBytes(a.Bytes))
 		if a.Message != "" {
 			line += ": " + a.Message
 		}

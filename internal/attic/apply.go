@@ -121,9 +121,9 @@ func (p *Plan) Summary(remove bool) string {
 	} else {
 		fmt.Fprintf(&b, "  README:       leave as-is (already present / not requested)\n")
 	}
-	fmt.Fprintf(&b, "  delete units: %d\n", len(p.DeletePaths))
+	fmt.Fprintf(&b, "  %s: %d unit(s) — junk, thrown away with no remote copy\n", ActionDelete.Label(), len(p.DeletePaths))
 	if len(p.RmPaths) > 0 {
-		fmt.Fprintf(&b, "  rm (pointer): %d\n", len(p.RmPaths))
+		fmt.Fprintf(&b, "  %s: %d unit(s) — local copy dropped (verified remote copy exists)\n", ActionRm.Label(), len(p.RmPaths))
 	}
 	for _, w := range p.Warnings {
 		fmt.Fprintf(&b, "  ⚠ %s\n", w)

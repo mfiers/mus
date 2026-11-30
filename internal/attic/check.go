@@ -277,8 +277,11 @@ func (r *CheckReport) add(format string, args ...any) {
 // Summary renders a human-readable pass/fail block.
 func (r *CheckReport) Summary() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "units: %d upload, %d rm, %d delete | %d files, %s\n",
-		r.UploadUnits, r.RmUnits, r.DeleteUnits, r.TotalFiles, humanBytes(r.TotalBytes))
+	fmt.Fprintf(&b, "units: %d %s, %d %s, %d %s | %d files, %s\n",
+		r.UploadUnits, ActionUpload.Label(),
+		r.RmUnits, ActionRm.Label(),
+		r.DeleteUnits, ActionDelete.Label(),
+		r.TotalFiles, humanBytes(r.TotalBytes))
 	if r.OK() {
 		b.WriteString("check: PASS\n")
 		return b.String()

@@ -291,13 +291,13 @@ func runAtticRemove(cmd *cobra.Command, m *attic.Manifest, up *attic.UploadResul
 
 	fmt.Fprintf(out, "\n── local removal ──────────────────────────────────────────\n")
 	confirm := func(class attic.RemovalClass, items []attic.RemovalItem, totalBytes int64, remoteNote string) bool {
-		fmt.Fprintf(out, "\ngroup %q: %d file(s), %s\n", class, len(items), humanBytesCLI(totalBytes))
+		fmt.Fprintf(out, "\n%s: %d file(s), %s\n", class.Label(), len(items), humanBytesCLI(totalBytes))
 		fmt.Fprintf(out, "  %s\n", remoteNote)
 		if assumeYes {
 			fmt.Fprintf(out, "  --yes: removing without prompt\n")
 			return true
 		}
-		return promptYesNo(cmd, fmt.Sprintf("  remove %d local file(s) in group %q? [y/N] ", len(items), class))
+		return promptYesNo(cmd, fmt.Sprintf("  remove %d local file(s) [%s]? [y/N] ", len(items), class.Label()))
 	}
 
 	// Leg (c) downloads the tar to a temp dir OUTSIDE the manifest root (the
@@ -323,15 +323,15 @@ func runAtticRemove(cmd *cobra.Command, m *attic.Manifest, up *attic.UploadResul
 	for _, r := range results {
 		switch {
 		case !r.Verified:
-			fmt.Fprintf(out, "✗ group %q WITHHELD (verification failed) — %d file(s) kept\n", r.Group, len(r.Skipped))
+			fmt.Fprintf(out, "✗ [%s] WITHHELD (verification failed) — %d file(s) kept\n", r.Group.Label(), len(r.Skipped))
 			for _, p := range r.Problems {
 				fmt.Fprintf(out, "    - %s\n", p)
 			}
 		case !r.Confirmed:
-			fmt.Fprintf(out, "– group %q declined — %d file(s) kept\n", r.Group, len(r.Skipped))
+			fmt.Fprintf(out, "– [%s] declined — %d file(s) kept\n", r.Group.Label(), len(r.Skipped))
 		default:
 			anyRemoved = anyRemoved || len(r.Removed) > 0
-			fmt.Fprintf(out, "✓ group %q: removed %d file(s)", r.Group, len(r.Removed))
+			fmt.Fprintf(out, "✓ [%s]: removed %d file(s)", r.Group.Label(), len(r.Removed))
 			if len(r.Skipped) > 0 {
 				fmt.Fprintf(out, " (%d kept)", len(r.Skipped))
 			}
