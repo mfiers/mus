@@ -48,6 +48,20 @@ func TestCheck_BundleIntegrityPasses(t *testing.T) {
 	if rep.UploadUnits != 55 || rep.DeleteUnits != 2 {
 		t.Errorf("tallies: upload=%d delete=%d, want 55/2", rep.UploadUnits, rep.DeleteUnits)
 	}
+	// Per-action file tallies: the 55 upload units expand to many files (the
+	// summary reports files, not units), so UploadFiles must exceed the unit count.
+	if rep.UploadFiles < rep.UploadUnits {
+		t.Errorf("UploadFiles=%d should be >= UploadUnits=%d (dir units hold many files)", rep.UploadFiles, rep.UploadUnits)
+	}
+	if rep.UploadFiles+rep.RmFiles+rep.DeleteFiles != rep.TotalFiles {
+		t.Errorf("per-action file counts (%d+%d+%d) != TotalFiles %d",
+			rep.UploadFiles, rep.RmFiles, rep.DeleteFiles, rep.TotalFiles)
+	}
+	// The summary must not mislead with unit counts; it reports files per action.
+	sum := rep.Summary()
+	if !strings.Contains(sum, ActionUpload.Label()+":") || !strings.Contains(sum, "files") {
+		t.Errorf("summary missing per-action file lines:\n%s", sum)
+	}
 }
 
 func TestCheck_BundleTamperDetected(t *testing.T) {

@@ -30,12 +30,20 @@ type CheckOptions struct {
 // some counts for the human-readable summary.
 type CheckReport struct {
 	Problems []string
-	// Counts, for the summary line.
+	// Unit counts (kept for callers/tests; not shown in the summary).
 	UploadUnits int
 	RmUnits     int
 	DeleteUnits int
-	TotalFiles  int
-	TotalBytes  int64
+	// Per-action FILE counts + bytes, the file-level totals the summary shows.
+	UploadFiles int
+	UploadBytes int64
+	RmFiles     int
+	RmBytes     int64
+	DeleteFiles int
+	DeleteBytes int64
+	// TotalFiles / TotalBytes across all actions.
+	TotalFiles int
+	TotalBytes int64
 }
 
 // OK reports whether the manifest passed (no problems).
@@ -118,18 +126,42 @@ func Check(m *Manifest, opts CheckOptions) (*CheckReport, error) {
 		r.add("--remove refused: manifest.checksums=false (no full per-file hash; re-export the bundle with checksums)")
 	}
 
+	// Per-action file/byte tallies from files.tsv joined to each unit's action.
+	r.tallyFiles(m, byUnit)
+
 	// --- disk reconciliation --------------------------------------------------
 	if !opts.SkipDiskScan {
 		r.reconcileDisk(m, byUnit, opts)
-	} else {
-		// Still tally totals from files.tsv so the summary is meaningful.
-		for _, f := range m.Files {
-			r.TotalFiles++
-			r.TotalBytes += f.Size
-		}
 	}
 
 	return r, nil
+}
+
+// tallyFiles counts files and bytes per action, by joining each files.tsv row to
+// its unit's action. These file-level totals (not the unit counts) are what the
+// summary reports — a single "back up" unit can be a directory of thousands of
+// files, so unit counts mislead.
+func (r *CheckReport) tallyFiles(m *Manifest, byUnit map[string]*ActionRow) {
+	for i := range m.Files {
+		f := &m.Files[i]
+		r.TotalFiles++
+		r.TotalBytes += f.Size
+		unit := byUnit[f.UnitID]
+		if unit == nil {
+			continue
+		}
+		switch unit.Action {
+		case ActionUpload:
+			r.UploadFiles++
+			r.UploadBytes += f.Size
+		case ActionRm:
+			r.RmFiles++
+			r.RmBytes += f.Size
+		case ActionDelete:
+			r.DeleteFiles++
+			r.DeleteBytes += f.Size
+		}
+	}
 }
 
 // reconcileDisk checks the folder on disk against files.tsv: every manifested
@@ -143,8 +175,6 @@ func (r *CheckReport) reconcileDisk(m *Manifest, byUnit map[string]*ActionRow, o
 	for i := range m.Files {
 		f := &m.Files[i]
 		want[filepath.Clean(f.Path)] = f
-		r.TotalFiles++
-		r.TotalBytes += f.Size
 	}
 
 	// Walk the real folder and match against the manifest.
@@ -277,11 +307,9 @@ func (r *CheckReport) add(format string, args ...any) {
 // Summary renders a human-readable pass/fail block.
 func (r *CheckReport) Summary() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "units: %d %s, %d %s, %d %s | %d files, %s\n",
-		r.UploadUnits, ActionUpload.Label(),
-		r.RmUnits, ActionRm.Label(),
-		r.DeleteUnits, ActionDelete.Label(),
-		r.TotalFiles, humanBytes(r.TotalBytes))
+	fmt.Fprintf(&b, "%s: %d files, %s\n", ActionUpload.Label(), r.UploadFiles, humanBytes(r.UploadBytes))
+	fmt.Fprintf(&b, "%s: %d files, %s\n", ActionRm.Label(), r.RmFiles, humanBytes(r.RmBytes))
+	fmt.Fprintf(&b, "%s: %d files, %s\n", ActionDelete.Label(), r.DeleteFiles, humanBytes(r.DeleteBytes))
 	if r.OK() {
 		b.WriteString("check: PASS\n")
 		return b.String()
