@@ -272,6 +272,54 @@ func TestFetch_MissingKeysDir(t *testing.T) {
 	}
 }
 
+// makeManifestZipWrapped builds a bundle whose files are inside a named subdir,
+// as the live attic site emits (apply-attic-…-root-<ts>/manifest.json).
+func makeManifestZipWrapped(t *testing.T, keySha, subdir string) []byte {
+	t.Helper()
+	manifest := map[string]any{
+		"manifest_format_version": 2,
+		"draft":                   false,
+		"final":                   true,
+		"archive":                 "1908",
+		"retrieval_key_sha256":    keySha,
+	}
+	manifestRaw, _ := json.Marshal(manifest)
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	writeZipFile(t, zw, subdir+"/manifest.json", manifestRaw)
+	writeZipFile(t, zw, subdir+"/actions.tsv",
+		[]byte("unit_id\taction\tpath\tkind\tfile_count\tbytes\tdata_project\teln_experiment_id\teln_experiment_name\tmessage\treason\n"))
+	writeZipFile(t, zw, subdir+"/files.tsv",
+		[]byte("unit_id\tpath\tsize\tmtime\tinode\tsha256\n"))
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestFetch_SubdirWrappedBundle(t *testing.T) {
+	fx := newFetchFixture(t, []string{"1908"}, http.StatusOK, nil)
+	keySha := sha256Hex(fx.key)
+	wrapped := makeManifestZipWrapped(t, keySha, "apply-attic-1908-root-2026_11_30T202406")
+	fx.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/zip")
+		w.Write(wrapped)
+	})
+	dest := filepath.Join(t.TempDir(), "out")
+
+	res, err := Fetch(context.Background(), fx.folderRoot, fx.opts(dest))
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	// Dir must point INTO the subdir, not the extract root.
+	if filepath.Base(res.Dir) != "apply-attic-1908-root-2026_11_30T202406" {
+		t.Errorf("Dir = %q, want the bundle subdir", res.Dir)
+	}
+	if _, err := Load(res.Dir); err != nil {
+		t.Fatalf("Load wrapped bundle: %v", err)
+	}
+}
+
 func TestExtractZip_RefusesZipSlip(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)

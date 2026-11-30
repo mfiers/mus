@@ -153,14 +153,59 @@ func Fetch(ctx context.Context, folderAbs string, opts FetchOptions) (*FetchResu
 		return nil, fmt.Errorf("extract manifest bundle: %w", err)
 	}
 
+	// The site's zip wraps the bundle in a named subdirectory (e.g.
+	// apply-attic-…-root-<ts>/manifest.json), so the manifest is not necessarily
+	// at destDir/manifest.json. Locate the directory that actually holds it.
+	manifestDir, err := locateManifestDir(destDir)
+	if err != nil {
+		return nil, err
+	}
+
 	return &FetchResult{
-		Dir:     destDir,
+		Dir:     manifestDir,
 		Archive: archive,
 		Folder:  folderParam,
 		KeyFile: keyFile.Path,
 		Bytes:   nBytes,
 		ETag:    etag,
 	}, nil
+}
+
+// locateManifestDir returns the directory under extractRoot that contains
+// manifest.json: extractRoot itself if present there, otherwise its single
+// immediate subdirectory that contains it. It refuses an ambiguous bundle (no
+// manifest.json anywhere, or more than one candidate subdir).
+func locateManifestDir(extractRoot string) (string, error) {
+	if fileExists(filepath.Join(extractRoot, "manifest.json")) {
+		return extractRoot, nil
+	}
+	entries, err := os.ReadDir(extractRoot)
+	if err != nil {
+		return "", fmt.Errorf("read extracted bundle %s: %w", extractRoot, err)
+	}
+	var found []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		sub := filepath.Join(extractRoot, e.Name())
+		if fileExists(filepath.Join(sub, "manifest.json")) {
+			found = append(found, sub)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return "", fmt.Errorf("extracted bundle %s contains no manifest.json (searched its root and immediate subdirectories)", extractRoot)
+	case 1:
+		return found[0], nil
+	default:
+		return "", fmt.Errorf("extracted bundle %s has %d subdirectories with a manifest.json — ambiguous", extractRoot, len(found))
+	}
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // HeadManifestETag performs a cheap HEAD against the manifest endpoint for

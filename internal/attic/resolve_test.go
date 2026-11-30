@@ -47,7 +47,7 @@ func newResolveFixture(t *testing.T, etag string) *resolveFixture {
 	}
 
 	fx := &resolveFixture{keysDir: keysDir, folderRoot: folderRoot, key: key, etag: etag}
-	zipBody := makeManifestZip(t, keySha)
+	zipBody := makeManifestZipWrapped(t, keySha, "apply-attic-1908-root-2026_11_30T202406")
 	fx.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodHead:
@@ -125,9 +125,9 @@ func TestResolve_NoCacheFetches(t *testing.T) {
 	if fx.getCount != 1 {
 		t.Errorf("expected 1 GET (fetch), got %d", fx.getCount)
 	}
-	// The cache + marker must now exist.
+	// The cache + marker must now exist (manifest lives in a bundle subdir).
 	cacheDir := filepath.Join(fx.folderRoot, CacheDirName)
-	if _, err := os.Stat(filepath.Join(cacheDir, "manifest.json")); err != nil {
+	if _, err := locateManifestDir(cacheDir); err != nil {
 		t.Errorf("manifest not cached: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(cacheDir, cacheMarkerName)); err != nil {
